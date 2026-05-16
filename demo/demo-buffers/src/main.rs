@@ -117,6 +117,48 @@ fn fill_wide_stress(buf: &mut Buffer) {
     buf.print(Point::new(0, 2), "E你F好G"); // narrow+wide mix
 }
 
+/// Generate a simple RGB gradient image (RGBA, 4 bytes per pixel).
+fn generate_gradient(w: u32, h: u32) -> Vec<u8> {
+    let mut data = Vec::with_capacity((w * h * 4) as usize);
+    for y in 0..h {
+        for x in 0..w {
+            let r = ((x * 255) / w.max(1)) as u8;
+            let g = ((y * 255) / h.max(1)) as u8;
+            let b = 128u8;
+            data.extend_from_slice(&[r, g, b, 255]);
+        }
+    }
+    data
+}
+
+/// Render image at cell position using Kitty graphics protocol.
+/// Falls back silently if terminal doesn't support it.
+fn render_kitty_graphic(stdout: &mut io::Stdout, col: u16, row: u16, w: u32, h: u32, rgba: &[u8]) -> io::Result<()> {
+    use base64::Engine;
+    let encoded = base64::engine::general_purpose::STANDARD.encode(rgba);
+    queue!(stdout, cursor::MoveTo(col, row))?;
+    // Kitty: transmit + display in one shot, RGBA format (f=32)
+    // Split into chunks of 4096 for the protocol
+    let chunks: Vec<&str> = encoded
+        .as_bytes()
+        .chunks(4096)
+        .map(|c| std::str::from_utf8(c).unwrap_or(""))
+        .collect();
+    for (i, chunk) in chunks.iter().enumerate() {
+        let more = if i + 1 < chunks.len() {
+            1
+        } else {
+            0
+        };
+        if i == 0 {
+            write!(stdout, "\x1b_Gf=32,s={w},v={h},a=T,m={more};{chunk}\x1b\\")?;
+        } else {
+            write!(stdout, "\x1b_Gm={more};{chunk}\x1b\\")?;
+        }
+    }
+    stdout.flush()
+}
+
 fn run() -> io::Result<()> {
     let mut stdout = io::stdout();
     terminal::enable_raw_mode()?;
@@ -179,22 +221,30 @@ fn run() -> io::Result<()> {
 
     // Graphics placeholder: show "[IMG]" text where a graphic would be
     let mut b9 = make_bordered(16, 4, theme.clone());
-    b9.print(Point::new(1, 1), "  [GRAPHIC]   ");
-    b9.print(Point::new(1, 2), "  sixel/kitty ");
+    b9.print(Point::new(1, 1), "              ");
+    b9.print(Point::new(1, 2), "              ");
     // Add actual graphic metadata
     use veld_core::compositable::{Fit, Graphic, GraphicLayer};
     use veld_core::geometry::Rect;
+    let img_data = generate_gradient(14 * 8, 2 * 16); // 14 cells wide, 2 cells tall
     b9.add_graphic(GraphicLayer::new(
         Rect::new(1, 1, 14, 2),
         Rect::new(1, 1, 14, 2),
-        Graphic::Cached(1),
+        Graphic::Rgba {
+            width: 14 * 8,
+            height: 2 * 16,
+            data: Arc::new(img_data.clone()),
+        },
         -1,
         255,
-        Fit::Contain,
+        Fit::Fill,
     ));
     parent.blit(&b9, Point::new(58, 5));
 
     draw_buffer(&mut stdout, &parent)?;
+
+    // Render graphics via Kitty protocol (if terminal supports it)
+    render_kitty_graphic(&mut stdout, 59, 6, 14 * 8, 2 * 16, &img_data)?;
     // Wait for keypress
     loop {
         if let Event::Key(_) = event::read()? {
