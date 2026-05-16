@@ -33,4 +33,12 @@ mod gravity_tests;
 #[cfg(test)]
 mod layout_tests;
 #[cfg(test)]
+mod line_connect_tests;
+#[cfg(test)]
+mod region_tests;
+#[cfg(test)]
+mod style_tests;
+#[cfg(test)]
+mod theme_tests;
+#[cfg(test)]
 mod wide_char_tests;
