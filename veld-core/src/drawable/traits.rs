@@ -1,3 +1,4 @@
+use crate::compositable::GraphicLayer;
 use crate::geometry::Point;
 use crate::style::{GlyphId, StyleId};
 
@@ -21,4 +22,7 @@ pub trait Drawable: Send {
 
     /// Draw vertical line with smart connector support.
     fn vline(&mut self, x: i16, y_start: i16, y_end: i16, glyph_id: GlyphId);
+
+    /// Add a graphic layer to this buffer.
+    fn add_graphic(&mut self, layer: GraphicLayer);
 }

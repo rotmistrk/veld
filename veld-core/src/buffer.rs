@@ -207,6 +207,10 @@ impl Drawable for Buffer {
             self.draw_line_cell(col, row, UP | DOWN, &lc);
         }
     }
+
+    fn add_graphic(&mut self, layer: GraphicLayer) {
+        self.graphics.push(layer);
+    }
 }
 
 fn unicode_display_width(ch: char) -> u16 {

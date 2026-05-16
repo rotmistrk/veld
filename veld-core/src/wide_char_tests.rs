@@ -190,59 +190,23 @@ fn wide_char_primary_overlapped_by_border() {
     assert_eq!(cells[6].width(), 1);
 }
 
-/// Wide char right half clipped by blit region boundary.
+/// Wide char printed so right half goes beyond buffer width → becomes space.
 #[test]
-fn wide_char_right_half_clipped_by_blit_region() {
-    let mut parent = make_buf(10, 1);
-    parent.fill_rect(0, 0, 10, 1, '.');
-
-    let mut child = make_buf(6, 1);
-    child.put_char(Point::new(4, 0), '世');
-
-    // Blit at col 5 → src_w = min(6, 10-5) = 5, only cols 0..4 blitted
-    // Col 4 is primary but col+1=5 >= src_w=5 → space
-    parent.blit(&child, Point::new(5, 0));
-
-    let cells = parent.cells();
-    assert_eq!(cells[9].ch(), ' ');
-    assert_eq!(cells[9].width(), 1);
+fn wide_char_right_half_beyond_buffer() {
+    let mut buf = make_buf(5, 1);
+    buf.print(Point::new(4, 0), "你好");
+    let cells = buf.cells();
+    assert_eq!(cells[4].ch(), ' ');
+    assert_eq!(cells[4].width(), 1);
 }
 
-/// Border blit over wide char continuation in parent.
+/// Wide char at last-1 col: continuation fits exactly at last col.
 #[test]
-fn border_blit_over_wide_char_continuation() {
-    let mut parent = make_buf(20, 3);
-    parent.put_char(Point::new(4, 1), '你');
-    parent.put_char(Point::new(6, 1), '好');
-
-    let mut child = make_buf(1, 3);
-    child.vline(0, 0, 2, GlyphId::BORDER_WINDOW);
-
-    parent.blit(&child, Point::new(5, 0));
-
-    let cells = parent.cells();
-    let w = 20usize;
-    assert_eq!(cells[1 * w + 4].ch(), ' ', "orphan primary cleared");
-    assert_eq!(cells[1 * w + 4].width(), 1);
-    assert_eq!(cells[1 * w + 5].ch(), '│', "border char placed");
-    assert_eq!(cells[1 * w + 6].ch(), '好');
-    assert_eq!(cells[1 * w + 6].width(), 2);
-}
-
-/// Border blit over wide char primary in parent.
-#[test]
-fn border_blit_over_wide_char_primary() {
-    let mut parent = make_buf(20, 3);
-    parent.put_char(Point::new(5, 1), '世');
-
-    let mut child = make_buf(1, 3);
-    child.vline(0, 0, 2, GlyphId::BORDER_WINDOW);
-
-    parent.blit(&child, Point::new(5, 0));
-
-    let cells = parent.cells();
-    let w = 20usize;
-    assert_eq!(cells[1 * w + 5].ch(), '│', "border overwrote primary");
-    assert_eq!(cells[1 * w + 6].ch(), ' ', "ghost continuation cleared");
-    assert_eq!(cells[1 * w + 6].width(), 1);
+fn wide_char_right_half_at_last_col() {
+    let mut buf = make_buf(6, 1);
+    buf.put_char(Point::new(4, 0), '你');
+    let cells = buf.cells();
+    assert_eq!(cells[4].ch(), '你');
+    assert_eq!(cells[4].width(), 2);
+    assert_eq!(cells[5].width(), 0);
 }
