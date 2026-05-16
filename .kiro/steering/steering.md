@@ -130,3 +130,57 @@ Fallback (Option B: ViewQuery trait) documented but should not be needed.
 - Max 120 chars line width
 - All errors handled explicitly — no unwrap/expect in non-test code
 - All tests must pass, none ignored
+
+## Integration Testing Standards
+
+### Principle: Test Behavior, Not Pixels
+
+Integration tests exercise complete scenarios through the view tree. They NEVER
+depend on time, terminal size, ambient content, or string-searching rendered output.
+
+### Test Infrastructure (veld-test-util)
+
+- `snapshot(buf, x, y, w, h) -> Vec<String>` — extract cell grid as text lines
+- `snapshot_full(buf) -> Vec<String>` — full buffer as text
+- `assert_row(buf, row, expected)` — assert exact row content
+- `inject_key(tree, key)` — send key event through dispatch
+- `inject_mouse(tree, x, y, action)` — send mouse event
+- `render_and_snapshot(tree) -> Vec<String>` — render + extract
+
+### Test Structure (Mandatory for All Integration Tests)
+
+1. **Construct** — build a complete view tree (not a fragment)
+2. **Act** — inject events (key sequences, mouse clicks, resize)
+3. **Render** — call render() on root
+4. **Assert** — snapshot specific regions, assert exact cell content
+
+### Anti-Patterns (FORBIDDEN)
+
+| Anti-pattern | Why it fails | Correct approach |
+|---|---|---|
+| String-search rendered output | Matches unrelated content | Assert at exact coordinates |
+| Depend on current time | Fails at certain hours | Mock time or don't display it |
+| Assert only first line | Misses bugs on other lines | Assert all affected rows |
+| Hardcode terminal size | Breaks on different machines | Tests specify their own buffer size |
+| Check absence by searching | False negative if text appears elsewhere | Assert exact cell content at position |
+| Single-line test buffer | Misses multi-line interactions | Use realistic buffer sizes (≥5 lines) |
+
+### Scenario Test Pattern
+
+```rust
+#[test]
+fn command_palette_opens_on_colon() {
+    let mut app = test_app(80, 24);  // fixed size, deterministic
+    inject_key(&mut app, ':');
+    app.render();
+    let snap = snapshot_region(&app, 0, 23, 80, 1); // status bar row
+    assert_eq!(snap[0], ":");  // cursor in command input
+}
+```
+
+### Coverage Requirements for New Features
+
+- Every new feature MUST have at least one integration test exercising the full
+  tree path (event → dispatch → state change → render → visible output)
+- Unit tests cover algorithm correctness (layout math, wide-char logic)
+- Integration tests cover behavior correctness (user does X, sees Y)

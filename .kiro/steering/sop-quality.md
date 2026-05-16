@@ -36,6 +36,10 @@ Before submitting any change, verify:
 - [ ] New functionality has tests
 - [ ] Tests are not ignored
 - [ ] Edge cases covered (empty buffer, zero size, wide chars at boundary)
+- [ ] New features have integration test (full tree: event → dispatch → render → assert)
+- [ ] Integration tests use snapshot assertions at exact coordinates
+- [ ] No time-dependent, terminal-size-dependent, or string-search assertions
+- [ ] Multi-line buffers used (≥5 lines) — never single-line-only tests for UI
 
 ## Value Types (Use Accessors Like Everything Else)
 
