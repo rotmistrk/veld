@@ -1,26 +1,8 @@
-//! GroupChrome trait and ChildSlot — public interface for group decoration.
-
 use crate::drawable::Drawable;
 use crate::event::{Event, HandleResult};
-use crate::geometry::{Point, Size};
-use crate::view::View;
+use crate::geometry::Size;
 
-/// Associated data for a child in a group.
-pub struct ChildSlot {
-    pub(crate) origin: Point,
-    pub(crate) z_order: i16,
-    pub(crate) child: Box<dyn View>,
-}
-
-impl ChildSlot {
-    pub fn origin(&self) -> Point {
-        self.origin
-    }
-
-    pub fn z_order(&self) -> i16 {
-        self.z_order
-    }
-}
+use super::ChildSlot;
 
 /// User implements this for group chrome (non-geometric decoration).
 pub trait GroupChrome: Send {

@@ -6,11 +6,13 @@
 - Components interact ONLY through traits
 - `struct A` may depend on `trait B`, never on `struct B` directly
 - Value types (Size, Point, Rect, Cell, Style, ViewOptions, KeyMod) are exempt
+- Concrete types (Buffer) appear only in constructors; fields store `Box<dyn Trait>`
+- Leaf/GroupCore store `Box<dyn ViewBuffer>`, not `Buffer`
 
 ### 2. No Public Fields on Components
-- All component structs have private fields only
-- Access is through trait methods or `pub(crate)` for internal use
-- Value types (Copy structs with no behavior) are exempt
+- ALL structs have private fields — no exceptions, no exemptions
+- Access is through accessor methods
+- `pub(crate)` permitted for tightly-coupled internal modules within same crate
 
 ### 3. Composition via Generics
 - `Leaf<C: LeafContent>` — generic leaf, implements View once
@@ -33,6 +35,8 @@
 - Position (origin) is computed by the Layout and stored in `ChildSlot`
 - Layout sets origins; child never reads or sets its own position
 - Every view provides `size_hint()` for layout negotiation
+- ChildSlot exposes read-only accessors for chrome (origin, z_order, child size/title)
+- ChildSlot NEVER exposes `&mut dyn View` to chrome — chrome draws, it doesn't mutate children
 
 ### 7. Mouse Coordinate Translation
 - Groups translate mouse coordinates to child-relative before dispatch
@@ -43,6 +47,8 @@
 - `handle_event(&mut self, event: &Event)` — no queue parameter
 - Child emits events through stored `Arc<dyn ParentHandle>`
 - ParentHandle is injected via `attach()` when child joins a group
+- Directed event payloads use `downcast_ref()` — ALWAYS handle `None` (never unwrap)
+- Pattern: `if let Some(data) = payload.downcast_ref::<T>() { ... }`
 
 ### 9. Compositable as Composite Output
 - `contents()` returns `&dyn Compositable`
@@ -76,12 +82,49 @@
 
 ### 14. Theme = Palette + GlyphSet
 - Components reference StyleId (colors) and GlyphId (border roles) — never concrete values
-- Theme resolves both: StyleId→Style, GlyphId→LineChars
+- Theme resolves both: StyleId→Style, GlyphId→Glyph
 - User can switch palette or glyph set independently
-- Veld reserves IDs 0–15; app extends from 16+
+- StyleId: Veld reserves 0–15; app extends from 16+
+- GlyphId: Veld reserves 0–31; app extends from 32+
+
+### 15. Wide-Char Validation (Milestone 1 Gate)
+- Wide char at right edge of buffer → replaced with space
+- Wide char straddling blit boundary (primary visible, continuation clipped) → both become space
+- Overlapping blit overwrites only continuation cell → primary also cleared (no orphan)
+- Overlapping blit overwrites only primary cell → continuation also cleared (no ghost)
+- Wide char at col 0 of child blitted at odd parent offset → no trace left
+- All edge cases must have dedicated tests; demo-buffers must visually confirm no artifacts
+
+## Missing Framework Features (from TXV audit)
+
+These must be added before Phase 3 (widget port):
+
+| Feature | Where | Notes |
+|---------|-------|-------|
+| `Paste(String)` event variant | event.rs | Bracketed paste support |
+| `BackTab` key code | event.rs | Shift+Tab for reverse focus |
+| `Completer` trait (async) | veld-core | `Send+Sync`, sync + async paths, see architecture.md |
+| `title()` / `subtitle()` on View | view.rs | Tab labels; chrome reads these |
+| `can_close() -> CloseResult` | view.rs | Lifecycle hook for unsaved-changes guard |
+| `Waker` on Backend | backend.rs | Pipe-fd wake for background threads → event loop |
+| Modal dispatch (modal flag) | group dispatch | TXV nested loop replaced by modal flag in dispatch |
+| Extended GlyphIds (0–31) | style.rs, theme_presets.rs | Spinner, diagnostics, git, dropdown corners, tab separator |
+| `Glyph::Seq` variant | style.rs | Animated glyph sequences (spinner) |
+
+### Rejected: `as_any_mut()` on View
+
+TXV uses downcasting for app→widget communication. Veld uses **Directed events**
+instead (see architecture.md). This keeps the tree generic and avoids panic risk.
+Fallback (Option B: ViewQuery trait) documented but should not be needed.
 
 ## Code Standards
 
+- One non-private type per file (like Java: one pub struct/trait per module file)
+  - RATIONALE: Rust's privacy is module-scoped, not struct-scoped. Any code in the
+    same file can access private fields of any struct defined in that file. Splitting
+    types into separate files makes the compiler enforce encapsulation — no type can
+    reach into another's internals. We do not trust agents to maintain this discipline
+    manually when the language allows violations silently.
 - Max 240 code lines per file
 - Max 40 lines per function (clippy enforced)
 - Max 120 chars line width

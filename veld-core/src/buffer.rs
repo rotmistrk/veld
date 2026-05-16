@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use crate::cell::Cell;
 use crate::compositable::{Compositable, GraphicLayer};
-use crate::drawable::Drawable;
+use crate::drawable::{Drawable, ViewBuffer};
 use crate::geometry::{Point, Rect, Size};
 use crate::region::Region;
 use crate::style::{GlyphId, StyleId};
@@ -35,40 +35,12 @@ impl Buffer {
         }
     }
 
-    pub fn resize(&mut self, size: Size) {
-        self.width = size.w;
-        self.height = size.h;
-        let len = (size.w as usize) * (size.h as usize);
-        self.cells.clear();
-        self.cells.resize(len, Cell::default());
-        self.visible = Region::new(Rect::new(0, 0, size.w, size.h));
-    }
-
     pub fn set_theme(&mut self, theme: Arc<dyn Theme>) {
         self.theme = theme;
     }
 
     pub fn theme(&self) -> &dyn Theme {
         &*self.theme
-    }
-
-    /// Blit another buffer's cells into this one at offset.
-    /// Transparent cells (view-through) are skipped — parent content preserved.
-    pub fn blit(&mut self, src: &dyn Compositable, origin: Point) {
-        let src_w = src.width().min(self.width.saturating_sub(origin.x));
-        let src_h = src.height().min(self.height.saturating_sub(origin.y));
-        let cells = src.cells();
-        let stride = src.width() as usize;
-        for row in 0..src_h {
-            for col in 0..src_w {
-                let si = (row as usize) * stride + (col as usize);
-                if cells[si].is_transparent() {
-                    continue;
-                }
-                let di = self.idx(origin.x + col, origin.y + row);
-                self.cells[di] = cells[si].clone();
-            }
-        }
     }
 
     fn idx(&self, x: u16, y: u16) -> usize {
@@ -81,9 +53,9 @@ impl Buffer {
         }
         let i = self.idx(x, y);
         // Overwriting second half of a wide char → clear first half
-        if self.cells[i].width == 0 && x > 0 {
+        if self.cells[i].width() == 0 && x > 0 {
             let prev = self.idx(x - 1, y);
-            self.cells[prev] = Cell::new(' ', self.cells[prev].style, 1);
+            self.cells[prev] = Cell::new(' ', self.cells[prev].style(), 1);
         }
         self.cells[i] = Cell::new(ch, style, cw);
         // Wide char: mark continuation cell
@@ -138,7 +110,7 @@ impl Drawable for Buffer {
 
     fn print(&mut self, pos: Point, text: &str) {
         let style = self.current_style;
-        let mut col = pos.x as i16;
+        let mut col = pos.x() as i16;
         for ch in text.chars() {
             if col < 0 {
                 col += unicode_display_width(ch) as i16;
@@ -149,16 +121,16 @@ impl Drawable for Buffer {
             if cx + cw > self.width {
                 break;
             }
-            self.put_cell(cx, pos.y, ch, style, cw as u8);
+            self.put_cell(cx, pos.y(), ch, style, cw as u8);
             col += cw as i16;
         }
     }
 
     fn put_char(&mut self, pos: Point, ch: char) {
-        if pos.x < self.width && pos.y < self.height {
+        if pos.x() < self.width && pos.y() < self.height {
             let style = self.current_style;
             let cw = unicode_display_width(ch);
-            self.put_cell(pos.x, pos.y, ch, style, cw as u8);
+            self.put_cell(pos.x(), pos.y(), ch, style, cw as u8);
         }
     }
 
@@ -186,4 +158,34 @@ impl Drawable for Buffer {
 
 fn unicode_display_width(ch: char) -> u16 {
     unicode_width::UnicodeWidthChar::width(ch).unwrap_or(0) as u16
+}
+
+// ─── ViewBuffer (lifecycle API) ─────────────────────────
+
+impl ViewBuffer for Buffer {
+    fn resize(&mut self, size: Size) {
+        self.width = size.w();
+        self.height = size.h();
+        let len = (size.w() as usize) * (size.h() as usize);
+        self.cells.clear();
+        self.cells.resize(len, Cell::default());
+        self.visible = Region::new(Rect::new(0, 0, size.w(), size.h()));
+    }
+
+    fn blit(&mut self, src: &dyn Compositable, origin: Point) {
+        let src_w = src.width().min(self.width.saturating_sub(origin.x()));
+        let src_h = src.height().min(self.height.saturating_sub(origin.y()));
+        let cells = src.cells();
+        let stride = src.width() as usize;
+        for row in 0..src_h {
+            for col in 0..src_w {
+                let si = (row as usize) * stride + (col as usize);
+                if cells[si].is_transparent() {
+                    continue;
+                }
+                let di = self.idx(origin.x() + col, origin.y() + row);
+                self.cells[di] = cells[si].clone();
+            }
+        }
+    }
 }

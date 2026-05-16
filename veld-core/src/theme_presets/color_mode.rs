@@ -1,0 +1,74 @@
+use crate::style::{Attrs, Color, ResolvedStyle, StyleId};
+use crate::theme::Palette;
+
+/// Predefined color schemes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ColorMode {
+    Dark,
+    Light,
+}
+
+impl ColorMode {
+    pub fn build_palette(self) -> Palette {
+        let mut p = Palette::new();
+        match self {
+            Self::Dark => Self::fill_dark(&mut p),
+            Self::Light => Self::fill_light(&mut p),
+        }
+        p
+    }
+
+    fn fill_dark(p: &mut Palette) {
+        p.set(
+            StyleId::DEFAULT,
+            ResolvedStyle::new(Color::Ansi(7), Color::Ansi(0), Attrs::default()),
+        );
+        p.set(
+            StyleId::BORDER,
+            ResolvedStyle::new(Color::Ansi(8), Color::Ansi(0), Attrs::default()),
+        );
+        p.set(
+            StyleId::BORDER_FOCUSED,
+            ResolvedStyle::new(Color::Ansi(15), Color::Ansi(0), Attrs::new().with_bold()),
+        );
+        p.set(
+            StyleId::SELECTION,
+            ResolvedStyle::new(Color::Ansi(15), Color::Ansi(4), Attrs::default()),
+        );
+        p.set(
+            StyleId::SCROLLBAR,
+            ResolvedStyle::new(Color::Ansi(8), Color::Ansi(0), Attrs::default()),
+        );
+        p.set(
+            StyleId::SCROLLBAR_THUMB,
+            ResolvedStyle::new(Color::Ansi(7), Color::Ansi(0), Attrs::default()),
+        );
+    }
+
+    fn fill_light(p: &mut Palette) {
+        p.set(
+            StyleId::DEFAULT,
+            ResolvedStyle::new(Color::Ansi(0), Color::Ansi(15), Attrs::default()),
+        );
+        p.set(
+            StyleId::BORDER,
+            ResolvedStyle::new(Color::Ansi(8), Color::Ansi(15), Attrs::default()),
+        );
+        p.set(
+            StyleId::BORDER_FOCUSED,
+            ResolvedStyle::new(Color::Ansi(0), Color::Ansi(15), Attrs::new().with_bold()),
+        );
+        p.set(
+            StyleId::SELECTION,
+            ResolvedStyle::new(Color::Ansi(0), Color::Ansi(6), Attrs::default()),
+        );
+        p.set(
+            StyleId::SCROLLBAR,
+            ResolvedStyle::new(Color::Ansi(7), Color::Ansi(15), Attrs::default()),
+        );
+        p.set(
+            StyleId::SCROLLBAR_THUMB,
+            ResolvedStyle::new(Color::Ansi(8), Color::Ansi(15), Attrs::default()),
+        );
+    }
+}

@@ -1,5 +1,3 @@
-//! Drawable — write API for views to draw into their buffer.
-
 use crate::geometry::Point;
 use crate::style::{GlyphId, StyleId};
 

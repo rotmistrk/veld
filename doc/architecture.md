@@ -185,8 +185,8 @@ pub enum Glyph {
 
 ### Well-Known GlyphIds (Reserved 0–15)
 
-| ID | Name | Ascii | Extended | Nerd |
-|----|------|-------|----------|------|
+| ID | Name | Ascii | Unicode | Nerd |
+|----|------|-------|---------|------|
 | 0 | BORDER_WINDOW | Line(ASCII) | Line(THIN) | Line(THIN) |
 | 1 | BORDER_DIALOG | Line(ASCII) | Line(ROUNDED) | Line(ROUNDED) |
 | 2 | BORDER_SPLIT | Line(ASCII) | Line(THIN) | Line(THIN) |
@@ -207,13 +207,13 @@ pub enum Glyph {
 ### Presets
 
 ```rust
-pub enum GlyphPreset { Ascii, Extended, Nerd }
+pub enum GlyphPreset { Ascii, Unicode, Nerd }
 pub enum ColorMode { Dark, Light }
 ```
 
-- `GlyphPreset::build_glyph_set()` → fills all 16 reserved GlyphIds
-- `ColorMode::build_palette()` → fills all 16 reserved StyleIds
-- `BasicTheme::default()` = Extended + Dark
+- `GlyphPreset::build_glyph_set()` → fills all reserved GlyphIds
+- `ColorMode::build_palette()` → fills all reserved StyleIds
+- `BasicTheme::default()` = Unicode + Dark
 - Backend detects system color mode via `color_mode()` for auto-selection
 
 ### Token Map (LSP Bridge)
@@ -610,3 +610,240 @@ pub type Program = GroupCore<ProgramChrome>;
 The generic impls (`impl View for Leaf<C>`, `impl View for GroupCore<C>`)
 eliminate all delegation macros. Zero boilerplate for widget authors —
 implement `LeafContent` or `GroupChrome` and you're done.
+
+---
+
+## Directed Events (No Downcasting)
+
+The view tree erases concrete types — everything is `Box<dyn View>`. Applications
+need to communicate with specific widgets (e.g., push grep results to a ResultsView).
+
+**Solution: `Event::Directed`** — already in the Event enum:
+
+```rust
+Event::Directed {
+    target: ViewId,
+    payload: Box<dyn Any + Send>,
+}
+```
+
+### Pattern
+
+```rust
+// At creation time, app stores the ViewId:
+let results_id = results_view.id();
+
+// Later, from a command handler:
+parent_handle.put_event(Event::Directed {
+    target: results_id,
+    payload: Box::new(GrepResults(entries)),
+});
+
+// Inside the target view's handle_event:
+fn handle_event(&mut self, event: &Event) -> HandleResult {
+    if let Event::Directed { payload, .. } = event {
+        if let Some(results) = payload.downcast_ref::<GrepResults>() {
+            self.append(&results.0);
+            return HandleResult::Consumed;
+        }
+    }
+    HandleResult::Ignored
+}
+```
+
+### Dispatch
+
+GroupCore routes `Event::Directed` by scanning children for matching `ViewId`.
+If not found at current level, propagates to all children (they check recursively).
+This is O(tree depth) — acceptable for typical UI trees (<10 levels).
+
+### Why NOT `as_any_mut()`
+
+- Requires the caller to know the concrete type → tight coupling
+- Panics if downcast fails (or requires error handling at every call site)
+- Breaks the "components interact only through traits" rule
+- Directed events keep the tree generic and the coupling at the message level
+
+### Fallback: Trait-Based Query (Option B)
+
+If Directed events prove insufficient for a specific case:
+
+```rust
+pub trait ViewQuery {
+    fn query_mut(&mut self, type_id: TypeId) -> Option<&mut dyn Any> { None }
+}
+```
+
+Rules if used:
+- MUST return `None` (not panic) if type doesn't match
+- MUST NOT be the primary communication mechanism
+- Document why Directed events were insufficient
+
+---
+
+## Completer Trait (Dynamic + Async)
+
+Completions are needed by InputLine, FuzzySelect, and CommandItem widgets.
+The trait lives in veld-core (or veld-widgets) and supports both synchronous
+and asynchronous completion sources.
+
+### Trait Definition
+
+```rust
+/// A single completion candidate.
+pub struct Completion {
+    pub text: String,
+    pub display: String,
+    pub kind: &'static str,
+}
+
+/// Completion provider. Must be Send+Sync for shared ownership.
+pub trait Completer: Send + Sync {
+    /// Synchronous completions (commands, paths, static lists).
+    /// Called on every keystroke — must be fast.
+    fn complete(&self, input: &str, cursor: usize) -> Vec<Completion>;
+
+    /// Start async completion. Returns immediately.
+    /// Results delivered later via `reply` callback.
+    /// The callback posts results back through ParentHandle + Waker.
+    fn complete_async(
+        &self,
+        _input: &str,
+        _cursor: usize,
+        _reply: Box<dyn FnOnce(Vec<Completion>) + Send>,
+    ) {
+        // Default: no async completions.
+    }
+
+    /// Whether this completer has async capabilities.
+    fn is_async(&self) -> bool { false }
+}
+```
+
+### Sync Path (Common Case)
+
+Widget calls `completer.complete(input, cursor)` on each keystroke.
+Results displayed immediately in dropdown/popup.
+
+### Async Path (LSP, AWS SDK, Network)
+
+1. Widget calls `completer.complete_async(input, cursor, reply)`
+2. Completer spawns a thread (or uses existing pool) to fetch results
+3. When results arrive, `reply` callback fires
+4. Callback posts `Event::Directed { target: widget_id, payload: completions }`
+   through a stored `ParentHandle` and calls `Waker::wake()`
+5. Widget receives directed event, updates dropdown
+
+### Dynamic Command Lists
+
+App-level concern. Pattern:
+
+```rust
+pub struct AppCompleter {
+    commands: Arc<Mutex<Vec<String>>>,  // updated by plugins at runtime
+    lsp_languages: Arc<Mutex<Vec<String>>>,
+}
+```
+
+The `Completer` trait's `&self` + `Send + Sync` bounds allow shared ownership
+via `Arc<dyn Completer>`. Multiple widgets can share one completer instance.
+
+---
+
+## Waker (Background Thread → Event Loop)
+
+```rust
+pub struct Waker { /* pipe write-fd, Arc'd */ }
+
+impl Waker {
+    pub fn from_fd(write_fd: RawFd) -> Self;
+    pub fn noop() -> Self;  // for tests
+    pub fn wake(&self);     // writes 1 byte to pipe — safe from any thread
+}
+```
+
+Backend creates a pipe. Read-end is polled alongside terminal input.
+Write-end is wrapped in `Waker` and handed out via `backend.waker()`.
+
+Background threads (grep, build, LSP, git watcher, async completers) call
+`waker.wake()` after posting results to shared state. This interrupts
+`poll_event()` immediately — no 50ms tick latency.
+
+---
+
+## Extended GlyphId Table (Reserved 0–31)
+
+| ID | Name | Ascii | Unicode | Nerd |
+|----|------|-------|---------|------|
+| 0 | BORDER_WINDOW | Line(ASCII) | Line(THIN) | Line(THIN) |
+| 1 | BORDER_DIALOG | Line(ASCII) | Line(ROUNDED) | Line(ROUNDED) |
+| 2 | BORDER_SPLIT | Line(ASCII) | Line(THIN) | Line(THIN) |
+| 3 | BORDER_FOCUSED | Line(ASCII) | Line(DOUBLE) | Line(DOUBLE) |
+| 4 | SCROLLBAR_TRACK | `\|` | `│` | `│` |
+| 5 | SCROLLBAR_THUMB | `#` | `█` | `█` |
+| 6 | CHECKBOX_OFF | `[` | `☐` | `` |
+| 7 | CHECKBOX_ON | `x` | `☑` | `` |
+| 8 | TAB_ACTIVE | Pair(`[`, `]`) | Pair(`▏`, `▕`) | Pair(`\u{E0B6}`, `\u{E0B4}`) |
+| 9 | TAB_INACTIVE | Pair(` `, ` `) | Pair(` `, ` `) | Pair(` `, ` `) |
+| 10 | TREE_BRANCH | `+` | `├` | `├` |
+| 11 | TREE_LAST | `\` | `└` | `└` |
+| 12 | TREE_VERT | `\|` | `│` | `│` |
+| 13 | ARROW_RIGHT | `>` | `▶` | `\u{E0B1}` |
+| 14 | PROGRESS | Segment(` `,`=`,`#`) | Segment(`░`,`▒`,`█`) | Segment(`░`,`▒`,`█`) |
+| 15 | ELLIPSIS | `~` | `…` | `…` |
+| 16 | SPINNER | Seq(`-\|/`) | Seq(`⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏`) | Seq(`⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏`) |
+| 17 | MODIFIED_DOT | `*` | `●` | `\u{F111}` |
+| 18 | FOLD_OPEN | `v` | `▾` | `\u{F0D7}` |
+| 19 | FOLD_CLOSED | `>` | `▸` | `\u{F0DA}` |
+| 20 | SEPARATOR_H | `-` | `─` | `─` |
+| 21 | DIAG_ERROR | `E` | `✗` | `\u{F057}` |
+| 22 | DIAG_WARN | `W` | `⚠` | `\u{F071}` |
+| 23 | DIAG_INFO | `i` | `ℹ` | `\u{F05A}` |
+| 24 | GIT_ADDED | `+` | `+` | `\u{F067}` |
+| 25 | GIT_MODIFIED | `~` | `~` | `\u{F040}` |
+| 26 | GIT_REMOVED | `-` | `-` | `\u{F068}` |
+| 27 | DROPDOWN_TL | `+` | `╭` | `╭` |
+| 28 | DROPDOWN_TR | `+` | `╮` | `╮` |
+| 29 | DROPDOWN_BL | `+` | `╰` | `╰` |
+| 30 | DROPDOWN_BR | `+` | `╯` | `╯` |
+| 31 | TAB_SEPARATOR | `\|` | `│` | `\u{E0B1}` |
+
+App-defined IDs start at 32.
+
+### Glyph Enum Extension
+
+```rust
+pub enum Glyph {
+    Char(char),
+    Pair(char, char),
+    Line(LineChars),
+    Segment(char, char, char),
+    Seq(&'static [char]),  // animated sequences (spinner)
+}
+```
+
+`Seq` is indexed by frame counter (tick mod len). Widget decides animation rate.
+
+### Quadrant Characters (Available for Dropdown/Popup Styling)
+
+Unicode quadrant blocks (U+2596–U+259F) for sub-cell rounded appearance:
+
+| Char | Code | Name |
+|------|------|------|
+| ▖ | U+2596 | Quadrant lower left |
+| ▗ | U+2597 | Quadrant lower right |
+| ▘ | U+2598 | Quadrant upper left |
+| ▝ | U+259D | Quadrant upper right |
+| ▙ | U+2599 | Upper-left + lower-left + lower-right |
+| ▛ | U+259B | Upper-left + upper-right + lower-left |
+| ▜ | U+259C | Upper-left + upper-right + lower-right |
+| ▟ | U+259F | Upper-right + lower-left + lower-right |
+
+These give a "rounded solid rect" look when combined with `█` fill:
+- Top row: `▛` + `█`... + `▜`
+- Middle: `█` + content + `█`
+- Bottom: `▙` + `█`... + `▟`
+
+However, terminal font support varies. The DROPDOWN_TL/TR/BL/BR GlyphIds
+use rounded box-drawing (`╭╮╰╯`) by default — more universally supported.
+App can override to quadrants if the font supports them.

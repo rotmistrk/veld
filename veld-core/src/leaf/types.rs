@@ -1,36 +1,20 @@
-//! Leaf<C> — generic leaf view. Implements View once for all leaf widgets.
-
 use std::sync::Arc;
 
 use crate::buffer::Buffer;
 use crate::compositable::Compositable;
-use crate::drawable::Drawable;
+use crate::drawable::{Drawable, ViewBuffer};
 use crate::event::{Event, HandleResult, ParentHandle, ViewId, ViewOptions};
 use crate::geometry::Size;
 use crate::layout::SizeHint;
 use crate::theme::Theme;
 
-/// User implements this for leaf widget content.
-pub trait LeafContent: Send {
-    /// Draw content into buffer via Drawable API.
-    fn draw(&mut self, buf: &mut dyn Drawable, size: Size, focused: bool);
-    /// Handle an incoming event.
-    fn handle_event(&mut self, event: &Event) -> HandleResult;
-    /// Size constraints.
-    fn size_hint(&self) -> SizeHint {
-        SizeHint::default()
-    }
-    /// View options (default: focusable).
-    fn options(&self) -> ViewOptions {
-        ViewOptions::focusable()
-    }
-}
+use super::LeafContent;
 
 /// Generic leaf view — implements View once, no macros.
 pub struct Leaf<C: LeafContent> {
     id: ViewId,
     content: C,
-    buffer: Buffer,
+    buffer: Box<dyn ViewBuffer>,
     size: Size,
     dirty: bool,
     focused: bool,
@@ -42,7 +26,7 @@ impl<C: LeafContent> Leaf<C> {
         Self {
             id: ViewId::new(),
             content,
-            buffer: Buffer::new(0, 0, theme),
+            buffer: Box::new(Buffer::new(0, 0, theme)),
             size: Size::default(),
             dirty: true,
             focused: false,
@@ -75,7 +59,8 @@ impl<C: LeafContent> crate::view::View for Leaf<C> {
     }
 
     fn draw(&mut self) {
-        self.content.draw(&mut self.buffer, self.size, self.focused);
+        self.content
+            .draw(self.buffer.as_mut() as &mut dyn Drawable, self.size, self.focused);
     }
 
     fn render(&mut self) {
@@ -86,7 +71,7 @@ impl<C: LeafContent> crate::view::View for Leaf<C> {
     }
 
     fn contents(&self) -> &dyn Compositable {
-        &self.buffer
+        self.buffer.as_ref() as &dyn Compositable
     }
 
     fn dirty(&self) -> bool {

@@ -1,28 +1,7 @@
-//! Token map — LSP semantic token classes → StyleId mapping.
-
 use crate::style::{ResolvedStyle, StyleId};
 use crate::theme::Palette;
 
-/// Semantic token classes (LSP + common extensions).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum TokenClass {
-    Keyword,
-    Type,
-    Function,
-    Variable,
-    Parameter,
-    Property,
-    String,
-    Number,
-    Comment,
-    Operator,
-    Namespace,
-    Macro,
-    Label,
-    Lifetime,
-    Attribute,
-    Punctuation,
-}
+use super::TokenClass;
 
 /// Maps TokenClass → StyleId. Populated by app from LSP theme config.
 pub struct TokenMap {

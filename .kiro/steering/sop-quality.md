@@ -37,19 +37,19 @@ Before submitting any change, verify:
 - [ ] Tests are not ignored
 - [ ] Edge cases covered (empty buffer, zero size, wide chars at boundary)
 
-## Value Types (Exempt from Field Privacy Rule)
+## Value Types (Use Accessors Like Everything Else)
 
-These structs MAY have `pub` fields:
+These structs are simple data carriers but still use private fields + accessors:
 
 - `Size`, `Point`, `Rect`
 - `Cell`
 - `Style`, `StyleId`, `Attrs`, `Color`
 - `ViewOptions`
 - `Region`
-- `Event` variants (enum fields)
+- `Event` variants (enum fields are inherently public — that's fine)
 - `KeyMod`
 
-Everything else is a **component** and must have private fields.
+No struct gets `pub` fields. Period.
 
 ## Forbidden Patterns
 
@@ -61,3 +61,5 @@ Everything else is a **component** and must have private fields.
 | Direct field access on Buffer/Leaf/GroupCore | Encapsulation violation | Use accessor methods |
 | `impl` block reaching into another struct's internals | Coupling | Go through trait |
 | Hardcoded `Color::*` in view draw code | Not theme-able | Use StyleId + Palette |
+| `downcast_ref().unwrap()` | Panics on type mismatch | `if let Some(x) = downcast_ref::<T>()` |
+| `as_any_mut()` on View | Rejected pattern | Use Directed events (see architecture.md) |

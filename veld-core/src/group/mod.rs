@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use crate::buffer::Buffer;
 use crate::compositable::Compositable;
-use crate::drawable::Drawable;
+use crate::drawable::{Drawable, ViewBuffer};
 use crate::event::{Event, EventCollector, GroupParentHandle, HandleResult, ParentHandle, ViewId, ViewOptions};
 use crate::geometry::{Point, Size};
 use crate::group_chrome::{ChildSlot, GroupChrome};
@@ -18,15 +18,15 @@ use crate::view::View;
 /// Generic group view.
 pub struct GroupCore<C: GroupChrome> {
     id: ViewId,
-    pub(crate) chrome: C,
+    chrome: C,
     layout: Box<dyn Layout>,
-    buffer: Buffer,
+    buffer: Box<dyn ViewBuffer>,
     size: Size,
     self_dirty: bool,
     tree_dirty: Arc<AtomicBool>,
     focused: bool,
-    pub(crate) slots: Vec<ChildSlot>,
-    pub(crate) focused_idx: usize,
+    slots: Vec<ChildSlot>,
+    focused_idx: usize,
     parent: Option<Arc<dyn ParentHandle>>,
     collector: Arc<EventCollector>,
 }
@@ -37,7 +37,7 @@ impl<C: GroupChrome> GroupCore<C> {
             id: ViewId::new(),
             chrome,
             layout,
-            buffer: Buffer::new(0, 0, theme),
+            buffer: Box::new(Buffer::new(0, 0, theme)),
             size: Size::default(),
             self_dirty: true,
             tree_dirty: Arc::new(AtomicBool::new(false)),
@@ -52,24 +52,20 @@ impl<C: GroupChrome> GroupCore<C> {
     pub fn add_child(&mut self, z_order: i16, mut child: Box<dyn View>) {
         let handle = self.make_child_handle();
         child.attach(handle);
-        self.slots.push(ChildSlot {
-            origin: Point::default(),
-            z_order,
-            child,
-        });
+        self.slots.push(ChildSlot::new(Point::default(), z_order, child));
         self.mark_self_dirty();
         self.do_layout();
     }
 
     pub fn remove_child(&mut self, id: ViewId) -> Option<Box<dyn View>> {
-        let pos = self.slots.iter().position(|s| s.child.id() == id)?;
+        let pos = self.slots.iter().position(|s| s.child_id() == id)?;
         let mut slot = self.slots.remove(pos);
-        slot.child.detach();
+        slot.detach_child();
         if self.focused_idx >= self.slots.len() && self.focused_idx > 0 {
             self.focused_idx -= 1;
         }
         self.mark_self_dirty();
-        Some(slot.child)
+        slot.take_child()
     }
 
     pub fn child_count(&self) -> usize {
@@ -90,7 +86,7 @@ impl<C: GroupChrome> GroupCore<C> {
         self.do_layout();
     }
 
-    pub(crate) fn mark_self_dirty(&mut self) {
+    fn mark_self_dirty(&mut self) {
         self.self_dirty = true;
         self.tree_dirty.store(true, Ordering::Relaxed);
         if let Some(p) = &self.parent {
@@ -99,31 +95,31 @@ impl<C: GroupChrome> GroupCore<C> {
     }
 
     fn do_layout(&mut self) {
-        let hints: Vec<SizeHint> = self.slots.iter().map(|s| s.child.size_hint()).collect();
+        let hints: Vec<SizeHint> = self.slots.iter().map(|s| s.size_hint()).collect();
         let result = self.layout.compute(self.size, &hints);
-        for (slot, geom) in self.slots.iter_mut().zip(result.slots.iter()) {
-            slot.origin = geom.origin;
-            if slot.child.size() != geom.size {
-                slot.child.resize(geom.size);
+        for (slot, geom) in self.slots.iter_mut().zip(result.slots().iter()) {
+            slot.set_origin(geom.origin());
+            if slot.child_size() != geom.size() {
+                slot.resize_child(geom.size());
             }
         }
     }
 
     fn make_child_handle(&self) -> Arc<dyn ParentHandle> {
-        Arc::new(GroupParentHandle {
-            collector: self.collector.clone(),
-            tree_dirty: self.tree_dirty.clone(),
-            parent: self.parent.clone(),
-        })
+        Arc::new(GroupParentHandle::new(
+            self.collector.clone(),
+            self.tree_dirty.clone(),
+            self.parent.clone(),
+        ))
     }
 
     fn recomposite(&mut self) {
-        self.buffer.fill_rect(0, 0, self.size.w, self.size.h, ' ');
+        self.buffer.fill_rect(0, 0, self.size.w(), self.size.h(), ' ');
         let mut indices: Vec<usize> = (0..self.slots.len()).collect();
-        indices.sort_by_key(|&i| self.slots[i].z_order);
+        indices.sort_by_key(|&i| self.slots[i].z_order());
         for &i in &indices {
             let slot = &self.slots[i];
-            self.buffer.blit(slot.child.contents(), slot.origin);
+            self.buffer.blit(slot.child_contents(), slot.origin());
         }
     }
 }
@@ -136,8 +132,12 @@ impl<C: GroupChrome + Send> View for GroupCore<C> {
     }
 
     fn draw(&mut self) {
-        self.chrome
-            .draw(&mut self.buffer, self.size, &self.slots, self.focused_idx);
+        self.chrome.draw(
+            self.buffer.as_mut() as &mut dyn Drawable,
+            self.size,
+            &self.slots,
+            self.focused_idx,
+        );
     }
 
     fn render(&mut self) {
@@ -150,15 +150,13 @@ impl<C: GroupChrome + Send> View for GroupCore<C> {
             self.self_dirty = false;
         }
         for slot in &mut self.slots {
-            if slot.child.dirty() {
-                slot.child.render();
-            }
+            slot.render_if_dirty();
         }
         self.recomposite();
     }
 
     fn contents(&self) -> &dyn Compositable {
-        &self.buffer
+        self.buffer.as_ref() as &dyn Compositable
     }
 
     fn dirty(&self) -> bool {
@@ -199,7 +197,7 @@ impl<C: GroupChrome + Send> View for GroupCore<C> {
     fn select(&mut self) {
         self.focused = true;
         if let Some(slot) = self.slots.get_mut(self.focused_idx) {
-            slot.child.select();
+            slot.select_child();
         }
         self.mark_self_dirty();
     }
@@ -207,7 +205,7 @@ impl<C: GroupChrome + Send> View for GroupCore<C> {
     fn unselect(&mut self) {
         self.focused = false;
         if let Some(slot) = self.slots.get_mut(self.focused_idx) {
-            slot.child.unselect();
+            slot.unselect_child();
         }
         self.mark_self_dirty();
     }

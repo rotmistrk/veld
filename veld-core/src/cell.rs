@@ -5,15 +5,27 @@ use crate::style::StyleId;
 /// A single cell in the buffer. Carries semantic style, not resolved colors.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Cell {
-    pub ch: char,
-    pub style: StyleId,
+    ch: char,
+    style: StyleId,
     /// Display width: 1=normal, 2=wide primary, 0=wide continuation, 255=transparent.
-    pub width: u8,
+    width: u8,
 }
 
 impl Cell {
     pub fn new(ch: char, style: StyleId, width: u8) -> Self {
         Self { ch, style, width }
+    }
+
+    pub fn ch(&self) -> char {
+        self.ch
+    }
+
+    pub fn style(&self) -> StyleId {
+        self.style
+    }
+
+    pub fn width(&self) -> u8 {
+        self.width
     }
 
     pub fn blank() -> Self {

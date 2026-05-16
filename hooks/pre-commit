@@ -53,20 +53,45 @@ if echo "$LIB_OUTPUT" | grep -qE '[1-9][0-9]* ignored'; then
     exit 1
 fi
 
-# 5. No struct-to-struct dependencies (only trait-to-trait or struct-to-trait)
-echo "  no pub fields on components..."
-FIELD_VIOLATIONS=""
+# 5. No pub fields on ANY struct
+echo "  no pub fields..."
+PUB_FIELD_HITS=$(grep -rn '^\s*pub [a-z_]*\s*:' veld-core/src veld-render/src veld-widgets/src --include='*.rs' || true)
+if [ -n "$PUB_FIELD_HITS" ]; then
+    echo "$PUB_FIELD_HITS" | head -10
+    echo "❌ Public fields found — use private fields + accessors"
+    exit 1
+fi
+
+# 6. One pub type per file
+echo "  one type per file..."
+TYPE_VIOLATIONS=""
 for f in $(find veld-core/src veld-render/src veld-widgets/src -name '*.rs' 2>/dev/null); do
-    # Skip value types (geometry, cell, event enums)
-    echo "$f" | grep -qE '(geometry|cell)\.rs$' && continue
-    HITS=$(grep -n '^\s*pub [a-z]' "$f" | grep -v 'pub fn\|pub trait\|pub struct\|pub enum\|pub type\|pub mod\|pub use\|pub const\|pub static\|pub(crate)' || true)
-    if [ -n "$HITS" ]; then
-        FIELD_VIOLATIONS="$FIELD_VIOLATIONS\n  $f:\n$HITS"
+    COUNT=$(grep -c '^pub \(struct\|trait\|enum\)' "$f" || true)
+    if [ "$COUNT" -gt 1 ]; then
+        TYPE_VIOLATIONS="$TYPE_VIOLATIONS\n  $f: $COUNT pub types"
     fi
 done
-if [ -n "$FIELD_VIOLATIONS" ]; then
-    echo -e "⚠️  Public fields found (prefer trait methods):$FIELD_VIOLATIONS"
-    # Warning only for now — enable exit 1 when ready
+if [ -n "$TYPE_VIOLATIONS" ]; then
+    echo -e "❌ Files with multiple pub types:$TYPE_VIOLATIONS"
+    exit 1
+fi
+
+# 7. No unsafe in core/widgets
+echo "  no unsafe..."
+UNSAFE_HITS=$(grep -rn 'unsafe' veld-core/src veld-widgets/src --include='*.rs' || true)
+if [ -n "$UNSAFE_HITS" ]; then
+    echo "$UNSAFE_HITS"
+    echo "❌ unsafe found in core/widgets"
+    exit 1
+fi
+
+# 8. No unwrap()/expect() outside tests
+echo "  no unwrap/expect..."
+UNWRAP_HITS=$(grep -rn '\.\(unwrap\|expect\)(' veld-core/src veld-render/src veld-widgets/src --include='*.rs' | grep -v '#\[cfg(test)\]' | grep -v 'mod tests' | grep -v '_test\.rs' || true)
+if [ -n "$UNWRAP_HITS" ]; then
+    echo "$UNWRAP_HITS" | head -10
+    echo "❌ unwrap()/expect() in non-test code"
+    exit 1
 fi
 
 echo "✅ All checks passed"
