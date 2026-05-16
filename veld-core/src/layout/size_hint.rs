@@ -1,6 +1,6 @@
 use crate::geometry::Size;
 
-use super::Stretch;
+use super::{Gravity, Stretch};
 
 /// Size constraints a view advertises to its parent's layout.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -9,6 +9,7 @@ pub struct SizeHint {
     preferred: Size,
     max: Option<Size>,
     stretch: Stretch,
+    gravity: Gravity,
 }
 
 impl SizeHint {
@@ -18,7 +19,13 @@ impl SizeHint {
             preferred,
             max,
             stretch,
+            gravity: Gravity::Fill,
         }
+    }
+
+    pub fn with_gravity(mut self, gravity: Gravity) -> Self {
+        self.gravity = gravity;
+        self
     }
 
     pub fn min(&self) -> Size {
@@ -33,6 +40,9 @@ impl SizeHint {
     pub fn stretch(&self) -> Stretch {
         self.stretch
     }
+    pub fn gravity(&self) -> Gravity {
+        self.gravity
+    }
 }
 
 impl Default for SizeHint {
@@ -42,6 +52,7 @@ impl Default for SizeHint {
             preferred: Size::new(20, 10),
             max: None,
             stretch: Stretch::default(),
+            gravity: Gravity::Fill,
         }
     }
 }

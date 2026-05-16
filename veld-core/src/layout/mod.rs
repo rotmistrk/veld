@@ -1,6 +1,7 @@
 //! Layout trait and types — first-class geometry for groups.
 
 mod fixed_layout;
+mod gravity;
 mod layout_result;
 mod line_segment;
 mod orientation;
@@ -13,6 +14,7 @@ mod stretch;
 mod traits;
 
 pub use fixed_layout::FixedLayout;
+pub use gravity::Gravity;
 pub use layout_result::LayoutResult;
 pub use line_segment::LineSegment;
 pub use orientation::Orientation;

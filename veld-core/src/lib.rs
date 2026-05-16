@@ -29,6 +29,8 @@ mod border_tests;
 #[cfg(test)]
 mod graphics_tests;
 #[cfg(test)]
+mod gravity_tests;
+#[cfg(test)]
 mod layout_tests;
 #[cfg(test)]
 mod wide_char_tests;

@@ -1,7 +1,7 @@
 use crate::geometry::{Point, Size};
 use crate::style::{GlyphId, StyleId};
 
-use super::{Layout, LayoutResult, LineSegment, Orientation, SizeHint, SlotGeometry};
+use super::{Gravity, Layout, LayoutResult, LineSegment, Orientation, SizeHint, SlotGeometry};
 
 /// Linear layout along one axis with weighted stretch distribution.
 pub struct StackLayout {
@@ -54,6 +54,27 @@ impl StackLayout {
 
     fn axis_max(&self, h: &SizeHint) -> Option<u16> {
         h.max().map(|m| self.axis(m))
+    }
+
+    fn apply_gravity(&self, axis_offset: u16, axis_size: u16, cross_total: u16, hint: &SizeHint) -> (Point, Size) {
+        let g = hint.gravity();
+        if g == Gravity::Fill {
+            return match self.orientation {
+                Orientation::Horizontal => (Point::new(axis_offset, 0), Size::new(axis_size, cross_total)),
+                Orientation::Vertical => (Point::new(0, axis_offset), Size::new(cross_total, axis_size)),
+            };
+        }
+        let pref_cross = self.cross(hint.preferred()).min(cross_total);
+        let cross_offset = match g {
+            Gravity::NW | Gravity::W | Gravity::SW => 0,
+            Gravity::N | Gravity::Center | Gravity::S => cross_total.saturating_sub(pref_cross) / 2,
+            Gravity::NE | Gravity::E | Gravity::SE => cross_total.saturating_sub(pref_cross),
+            Gravity::Fill => 0, // handled above
+        };
+        match self.orientation {
+            Orientation::Horizontal => (Point::new(axis_offset, cross_offset), Size::new(axis_size, pref_cross)),
+            Orientation::Vertical => (Point::new(cross_offset, axis_offset), Size::new(pref_cross, axis_size)),
+        }
     }
 }
 
@@ -137,10 +158,7 @@ impl Layout for StackLayout {
 
         for (i, &child_size) in sizes.iter().enumerate() {
             self.positions.push(offset as i16);
-            let (origin, slot_size) = match self.orientation {
-                Orientation::Horizontal => (Point::new(offset, 0), Size::new(child_size, cross_size)),
-                Orientation::Vertical => (Point::new(0, offset), Size::new(cross_size, child_size)),
-            };
+            let (origin, slot_size) = self.apply_gravity(offset, child_size, cross_size, &hints[i]);
             slots.push(SlotGeometry::new(origin, slot_size));
             offset = offset.saturating_add(child_size);
 
