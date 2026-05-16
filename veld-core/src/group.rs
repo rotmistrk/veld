@@ -159,6 +159,8 @@ impl<C: GroupChrome> GroupCore<C> {
                 y: mouse.y.saturating_sub(slot.origin.y),
                 abs_x: mouse.abs_x,
                 abs_y: mouse.abs_y,
+                sub_x: mouse.sub_x,
+                sub_y: mouse.sub_y,
                 action: mouse.action,
                 button: mouse.button,
                 modifiers: mouse.modifiers,

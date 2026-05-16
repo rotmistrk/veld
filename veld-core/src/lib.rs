@@ -1,8 +1,9 @@
 //! Veld TUI framework core.
 //!
 //! Pure logic. Zero I/O. Defines traits, generics, Buffer, geometry, events,
-//! style/theme system, and layout.
+//! style/theme system, layout, and backend abstraction.
 
+pub mod backend;
 pub mod buffer;
 pub mod cell;
 pub mod compositable;
