@@ -92,6 +92,31 @@ fn fill_stress(buf: &mut Buffer) {
     buf.print(Point::new(0, 0), text);
 }
 
+fn make_hdivider(w: u16, h: u16, div_row: u16, theme: Arc<BasicTheme>) -> Buffer {
+    let mut buf = make_bordered(w, h, theme);
+    let g = GlyphId::BORDER_WINDOW;
+    buf.hline(div_row as i16, 1, w as i16 - 2, g);
+    buf.put_char(Point::new(0, div_row), '├');
+    buf.put_char(Point::new(w - 1, div_row), '┤');
+    buf
+}
+
+fn make_vdivider(w: u16, h: u16, div_col: u16, theme: Arc<BasicTheme>) -> Buffer {
+    let mut buf = make_bordered(w, h, theme);
+    let g = GlyphId::BORDER_WINDOW;
+    buf.vline(div_col as i16, 1, h as i16 - 2, g);
+    buf.put_char(Point::new(div_col, 0), '┬');
+    buf.put_char(Point::new(div_col, h - 1), '┴');
+    buf
+}
+
+fn fill_wide_stress(buf: &mut Buffer) {
+    // Wide chars at even col, odd col, adjacent to narrow, at edge
+    buf.print(Point::new(0, 0), "你A好B"); // even positions
+    buf.print(Point::new(1, 1), "世C界D"); // odd start
+    buf.print(Point::new(0, 2), "E你F好G"); // narrow+wide mix
+}
+
 fn run() -> io::Result<()> {
     let mut stdout = io::stdout();
     terminal::enable_raw_mode()?;
@@ -117,11 +142,30 @@ fn run() -> io::Result<()> {
     let mut b4 = Buffer::new(9, 3, theme.clone());
     fill_stress(&mut b4);
 
-    // Blit children at overlapping positions
+    // Buffer 5: Horizontal divider box
+    let mut b5 = make_hdivider(20, 7, 3, theme.clone());
+    b5.print(Point::new(1, 1), "Top half");
+    b5.print(Point::new(1, 4), "Bottom half");
+
+    // Buffer 6: Vertical divider box
+    let mut b6 = make_vdivider(20, 5, 10, theme.clone());
+    b6.print(Point::new(1, 2), "Left");
+    b6.print(Point::new(11, 2), "Right");
+
+    // Buffer 7: Wide char stress test with border
+    let mut b7 = make_bordered(12, 5, theme.clone());
+    fill_wide_stress(&mut b7);
+
+    // Blit children — some overlapping to show connector behavior
     parent.blit(&b1, Point::new(2, 1));
     parent.blit(&b2, Point::new(15, 5));
     parent.blit(&b3, Point::new(40, 3));
     parent.blit(&b4, Point::new(50, 14));
+    parent.blit(&b5, Point::new(0, 13)); // hdivider box
+    parent.blit(&b6, Point::new(22, 13)); // vdivider box
+    parent.blit(&b7, Point::new(44, 18)); // wide char stress
+                                          // Overlap: b6 overlaps b5's right edge for connector demo
+    parent.blit(&b6, Point::new(18, 13));
 
     draw_buffer(&mut stdout, &parent)?;
     // Wait for keypress
