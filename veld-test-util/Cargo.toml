@@ -1,0 +1,9 @@
+[package]
+name = "veld-test-util"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+veld-core = { path = "../veld-core" }
+veld-widgets = { path = "../veld-widgets" }

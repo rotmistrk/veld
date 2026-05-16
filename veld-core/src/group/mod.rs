@@ -72,6 +72,21 @@ impl<C: GroupChrome> GroupCore<C> {
         self.slots.len()
     }
 
+    pub fn focus_child(&mut self, index: usize) {
+        if index >= self.slots.len() {
+            return;
+        }
+        if index != self.focused_idx {
+            if self.focused {
+                self.slots[self.focused_idx].unselect_child();
+            }
+            self.focused_idx = index;
+            if self.focused {
+                self.slots[self.focused_idx].select_child();
+            }
+        }
+    }
+
     pub fn chrome(&self) -> &C {
         &self.chrome
     }
