@@ -125,6 +125,21 @@ Fallback (Option B: ViewQuery trait) documented but should not be needed.
     types into separate files makes the compiler enforce encapsulation — no type can
     reach into another's internals. We do not trust agents to maintain this discipline
     manually when the language allows violations silently.
+
+## GRITS: Feature Implementation Cycle
+
+Every feature/fix follows this cycle:
+
+1. **G**reen — start from passing build + all tests green
+2. **R**egression — confirm existing tests still pass (cargo test --workspace)
+3. **I**mplementation with tests — code AND tests written together
+4. **T**ests **S**ucceed — ALL tests (old + new) pass before commit
+
+No code goes to master unless all regression, unit, and integration tests pass.
+The pre-commit hook enforces this. Never use `--no-verify`.
+
+## File and Function Limits
+
 - Max 240 code lines per file
 - Max 40 lines per function (clippy enforced)
 - Max 120 chars line width
