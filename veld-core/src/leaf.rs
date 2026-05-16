@@ -38,7 +38,7 @@ pub struct Leaf<C: LeafContent> {
 }
 
 impl<C: LeafContent> Leaf<C> {
-    pub fn new(content: C, theme: Arc<Theme>) -> Self {
+    pub fn new(content: C, theme: Arc<dyn Theme>) -> Self {
         Self {
             id: ViewId::new(),
             content,

@@ -66,17 +66,13 @@ pub enum MouseAction {
 pub struct MouseEvent {
     pub action: MouseAction,
     pub button: MouseButton,
-    /// Cell X relative to receiving view.
     pub x: u16,
-    /// Cell Y relative to receiving view.
     pub y: u16,
-    /// Absolute cell X (screen coordinates).
     pub abs_x: u16,
-    /// Absolute cell Y (screen coordinates).
     pub abs_y: u16,
-    /// Sub-cell pixel offset X (0 = left edge). None for terminal backends.
+    /// Sub-cell pixel offset X. None for terminal backends.
     pub sub_x: Option<u8>,
-    /// Sub-cell pixel offset Y (0 = top edge). None for terminal backends.
+    /// Sub-cell pixel offset Y. None for terminal backends.
     pub sub_y: Option<u8>,
     pub modifiers: KeyMod,
 }
@@ -103,35 +99,26 @@ impl Default for ViewId {
 pub enum Event {
     Key(KeyEvent),
     Mouse(MouseEvent),
-    /// Terminal/window resized (new size in cells).
     Resize(u16, u16),
-    /// Periodic tick for animations/polling.
     Tick,
-    /// Application-defined command.
     Command {
         id: CommandId,
         data: Option<Box<dyn Any + Send>>,
     },
-    /// Event targeted at a specific view by ID.
     Directed {
         target: ViewId,
         payload: Box<dyn Any + Send>,
     },
-    /// Backend requests quit (window close, SIGHUP, disconnect).
     Quit,
-    /// Backend suspended (window minimized, SIGTSTP).
     Suspend,
-    /// Backend resumed (window restored, SIGCONT).
     Resume,
-    /// Window/terminal gained input focus.
     FocusIn,
-    /// Window/terminal lost input focus.
     FocusOut,
-    /// Display properties changed (DPI, pixel size). Query DisplayInfo.
     DisplayChanged,
 }
 
 /// Result of handling an event.
+#[must_use]
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum HandleResult {
     Consumed,
@@ -176,20 +163,20 @@ impl EventCollector {
         }
     }
 
-    #[allow(dead_code)]
+    #[allow(dead_code)] // Used by Program loop (not yet implemented)
     pub(crate) fn drain(&self) -> Vec<Event> {
-        std::mem::take(&mut *self.pending.lock().unwrap())
+        let mut guard = self.pending.lock().unwrap_or_else(|p| p.into_inner());
+        std::mem::take(&mut *guard)
     }
 }
 
 impl ParentHandle for EventCollector {
     fn put_event(&self, event: Event) {
-        self.pending.lock().unwrap().push(event);
+        self.pending.lock().unwrap_or_else(|p| p.into_inner()).push(event);
     }
 
     fn mark_dirty(&self) {
-        // GroupCore checks dirty via tree_dirty flag; this is a no-op
-        // because the real propagation is handled by GroupParentHandle.
+        // Propagation handled by GroupParentHandle.
     }
 }
 

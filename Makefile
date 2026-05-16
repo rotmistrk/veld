@@ -1,4 +1,4 @@
-.PHONY: all check lint clippy test test-fast fmt clean build release setup check-hooks verify
+.PHONY: all check lint clippy test test-fast fmt clean build release setup check-hooks verify audit
 
 # ── Setup (run once per clone) ──────────────────────────
 
@@ -62,3 +62,33 @@ test:
 
 clean:
 	cargo clean
+
+# ── Architecture Audit ──────────────────────────────────
+
+audit: fmt clippy
+	@echo "── Checking line counts (max 240 code lines) ──"
+	@FAIL=0; \
+	for f in $$(find veld-core/src veld-render/src veld-widgets/src -name '*.rs'); do \
+		LINES=$$(sed '/^\s*$$/d; /^\s*\/\//d' "$$f" | wc -l); \
+		if [ "$$LINES" -gt 240 ]; then \
+			echo "❌ $$f: $$LINES code lines (max 240)"; FAIL=1; \
+		fi; \
+	done; \
+	if [ $$FAIL -eq 1 ]; then exit 1; fi; \
+	echo "  ✅ All files under 240 code lines"
+	@echo "── Checking for panic paths (.unwrap/.expect) ──"
+	@HITS=$$(grep -rn '\.unwrap()\|\.expect(' veld-core/src veld-widgets/src \
+		--include='*.rs' | grep -v '#\[test\]\|#\[cfg(test)\]\|mod tests\|// ok:' | grep -v 'unwrap_or_else' || true); \
+	if [ -n "$$HITS" ]; then \
+		echo "❌ Panic paths found:"; echo "$$HITS"; exit 1; \
+	fi; \
+	echo "  ✅ No unwrap/expect in non-test code"
+	@echo "── Checking for unsafe blocks ──"
+	@HITS=$$(grep -rn 'unsafe\s*{' veld-core/src veld-widgets/src --include='*.rs' || true); \
+	if [ -n "$$HITS" ]; then \
+		echo "❌ Unsafe blocks found:"; echo "$$HITS"; exit 1; \
+	fi; \
+	echo "  ✅ No unsafe in core/widgets"
+	@echo "══════════════════════════════════════════════════"
+	@echo "✅ Automated audit passed"
+	@echo "📋 Manual checklist: .kiro/steering/sop-audit.md"

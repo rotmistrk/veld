@@ -122,35 +122,39 @@ pub trait ParentHandle: Send + Sync {
 
 ---
 
-## Style & Palette
+## Style & Theme
 
-### Theme (Palette + GlyphSet)
+### Theme (Trait)
 
 ```rust
-pub struct Theme {
-    pub palette: Palette,
-    pub glyphs: GlyphSet,
+pub trait Theme: Send + Sync {
+    fn resolve_style(&self, id: StyleId) -> ResolvedStyle;
+    fn resolve_glyph(&self, id: GlyphId) -> Glyph;
 }
 ```
 
-Theme combines color/attribute styling with glyph selection. User can switch
-either independently (change colors without changing border style, or vice versa).
-Components never reference concrete colors or concrete box-drawing characters —
-they reference semantic IDs that the theme resolves.
+Theme is a **trait**, not a struct. Buffer and views depend only on `dyn Theme`.
+This enables:
+- Live theme switching (swap Arc, invalidate backend → instant)
+- Layered themes (user overrides → LSP tokens → base palette)
+- Color editor preview without view redraw
+- Mocking in tests
+
+`BasicTheme` is the concrete implementation (Palette + GlyphSet).
+App can implement custom Theme impls for advanced scenarios.
 
 ### StyleId (Opaque Index)
 
 ```rust
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct StyleId(pub u16);
 ```
 
 - Views reference styles by `StyleId` — never by literal colors
 - Veld reserves IDs 0–15 for framework chrome
-- Application allocates IDs 16+ for its own semantics
-- If the app needs a literal color, it adds it to the palette as an entry
+- Application allocates IDs 16+ (via `palette.register()`)
+- Cells carry StyleId; resolution deferred to backend flush
 
-### Well-Known StyleIds (Reserved)
+### Well-Known StyleIds (Reserved 0–15)
 
 | ID | Name | Usage |
 |----|------|-------|
@@ -162,76 +166,65 @@ pub struct StyleId(pub u16);
 | 5 | SCROLLBAR_THUMB | Scrollbar thumb |
 | 6–15 | (reserved) | Future framework use |
 
-### Resolved Style
+### GlyphId (Opaque Index) + Glyph Enum
 
 ```rust
-pub struct Style {
-    pub fg: Color,
-    pub bg: Color,
-    pub attrs: Attrs,
-}
-```
-
-### Palette
-
-```rust
-pub struct Palette {
-    styles: Vec<Style>,  // indexed by StyleId.0
-}
-
-impl Palette {
-    pub fn resolve(&self, id: StyleId) -> Style;
-    pub fn register(&mut self, style: Style) -> StyleId;
-}
-```
-
-### GlyphId (Opaque Index)
-
-```rust
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct GlyphId(pub u16);
+
+pub enum Glyph {
+    Char(char),                // single: ✓, ●, ▶
+    Pair(char, char),          // tab caps: , 
+    Line(LineChars),           // box-drawing set
+    Segment(char, char, char), // progress: ░, ▒, █
+}
 ```
 
-- Components reference border/decoration roles by `GlyphId`
-- Veld reserves IDs 0–15 for framework roles
-- Application allocates IDs 16+ for custom decoration roles
-- Components never choose concrete box-drawing characters
+- Components reference decoration roles by `GlyphId`
+- Veld reserves IDs 0–15; app extends from 16+
+- GlyphSet resolves GlyphId → Glyph (not just LineChars)
 
-### Well-Known GlyphIds (Reserved)
+### Well-Known GlyphIds (Reserved 0–15)
 
-| ID | Name | Usage |
-|----|------|-------|
-| 0 | BORDER_WINDOW | Window/panel borders |
-| 1 | BORDER_DIALOG | Dialog/popup borders |
-| 2 | BORDER_SPLIT | Split pane dividers |
-| 3 | BORDER_FOCUSED | Focused view border (may differ from unfocused) |
-| 4 | SCROLLBAR | Scrollbar track + thumb chars |
-| 5–15 | (reserved) | Future framework use |
+| ID | Name | Ascii | Extended | Nerd |
+|----|------|-------|----------|------|
+| 0 | BORDER_WINDOW | Line(ASCII) | Line(THIN) | Line(THIN) |
+| 1 | BORDER_DIALOG | Line(ASCII) | Line(ROUNDED) | Line(ROUNDED) |
+| 2 | BORDER_SPLIT | Line(ASCII) | Line(THIN) | Line(THIN) |
+| 3 | BORDER_FOCUSED | Line(ASCII) | Line(DOUBLE) | Line(DOUBLE) |
+| 4 | SCROLLBAR_TRACK | Char('\|') | Char('│') | Char('│') |
+| 5 | SCROLLBAR_THUMB | Char('#') | Char('█') | Char('█') |
+| 6 | CHECKBOX_OFF | Char('[') | Char('☐') | Char('') |
+| 7 | CHECKBOX_ON | Char('x') | Char('☑') | Char('') |
+| 8 | TAB_ACTIVE | Pair('[',']') | Pair('▏','▕') | Pair('','') |
+| 9 | TAB_INACTIVE | Pair(' ',' ') | Pair(' ',' ') | Pair(' ',' ') |
+| 10 | TREE_BRANCH | Char('+') | Char('├') | Char('├') |
+| 11 | TREE_LAST | Char('\\') | Char('└') | Char('└') |
+| 12 | TREE_VERT | Char('\|') | Char('│') | Char('│') |
+| 13 | ARROW_RIGHT | Char('>') | Char('▶') | Char('') |
+| 14 | PROGRESS | Segment(' ','=','#') | Segment('░','▒','█') | Segment('░','▒','█') |
+| 15 | ELLIPSIS | Char('~') | Char('…') | Char('…') |
 
-### GlyphSet
+### Presets
 
 ```rust
-pub struct GlyphSet {
-    entries: Vec<LineChars>,  // indexed by GlyphId.0
-}
-
-pub struct LineChars {
-    pub h: char,       // horizontal ─
-    pub v: char,       // vertical │
-    pub tl: char,      // top-left corner ┌
-    pub tr: char,      // top-right corner ┐
-    pub bl: char,      // bottom-left corner └
-    pub br: char,      // bottom-right corner ┘
-    pub t_down: char,  // T-down ┬
-    pub t_up: char,    // T-up ┴
-    pub t_right: char, // T-right ├
-    pub t_left: char,  // T-left ┤
-    pub cross: char,   // cross ┼
-}
+pub enum GlyphPreset { Ascii, Extended, Nerd }
+pub enum ColorMode { Dark, Light }
 ```
 
-Theme resolves GlyphId to LineChars. Buffer uses LineChars for smart connector
-resolution at intersections.
+- `GlyphPreset::build_glyph_set()` → fills all 16 reserved GlyphIds
+- `ColorMode::build_palette()` → fills all 16 reserved StyleIds
+- `BasicTheme::default()` = Extended + Dark
+- Backend detects system color mode via `color_mode()` for auto-selection
+
+### Token Map (LSP Bridge)
+
+```rust
+pub enum TokenClass { Keyword, Type, Function, Variable, ... }
+pub struct TokenMap { entries: [Option<StyleId>; 16] }
+```
+
+App registers LSP token styles into the palette, gets StyleIds back,
+populates the TokenMap. Views look up `TokenClass → StyleId` at draw time.
 
 ---
 
@@ -244,8 +237,9 @@ pub trait Drawable: Send {
     fn set_style(&mut self, id: StyleId);
     fn print(&mut self, pos: Point, text: &str);
     fn put_char(&mut self, pos: Point, ch: char);
-    fn fill(&mut self, rect: Rect, ch: char);
-    fn draw_glyph(&mut self, pos: Point, glyph: Glyph);
+    fn fill_rect(&mut self, x: i16, y: i16, w: u16, h: u16, ch: char);
+    fn hline(&mut self, y: i16, x_start: i16, x_end: i16, glyph_id: GlyphId);
+    fn vline(&mut self, x: i16, y_start: i16, y_end: i16, glyph_id: GlyphId);
 }
 ```
 
@@ -255,10 +249,25 @@ Drawable handles all clipping and wide-char logic:
 - Wide char half-overwritten (by adjacent content or boundary) → both cells become space
 - Caller never computes visibility — Drawable does it
 
-### Buffer (Implements Drawable)
+### Cell (Semantic, Not Resolved)
+
+```rust
+pub struct Cell {
+    pub ch: char,
+    pub style: StyleId,   // semantic — resolved by backend at flush time
+    pub width: u8,        // 1=normal, 2=wide primary, 0=wide continuation
+}
+```
+
+Cells carry **semantic style references**, not concrete colors. This means:
+- Theme changes take effect on next flush without view redraw
+- Diff-flush compares `(ch, StyleId, width)` — stable across theme switches
+- Backend resolves `StyleId → ResolvedStyle` via the Theme trait at output time
+
+### Buffer (Implements Drawable + Compositable)
 
 Buffer is the concrete cell grid. Private fields, accessed only through Drawable trait
-or `pub(crate)` accessors for compositing.
+or Compositable trait for compositing.
 
 ```rust
 pub struct Buffer {
@@ -267,16 +276,26 @@ pub struct Buffer {
     width: u16,
     height: u16,
     current_style: StyleId,
-    palette: Arc<Palette>,
+    theme: Arc<dyn Theme>,  // for glyph resolution (hline/vline)
 }
 ```
 
 Buffer responsibilities:
-- Stores cell grid
-- Resolves StyleId → Style via palette on `set_style`
+- Stores cell grid with semantic StyleIds
 - Manages wide-char bookkeeping (primary cell + continuation marker)
 - Invalidates orphaned wide-char halves (replaces with space)
+- Resolves GlyphId → LineChars for line drawing (via Theme)
 - Provides `cells()` / `width()` / `height()` for compositing reads
+- Does NOT resolve StyleId → colors (that's the backend's job)
+
+### Style Resolution Flow
+
+```
+View draw time:   set_style(StyleId) → print/put_char → Cell { style: StyleId }
+Compositing:      parent blits child cells (StyleIds preserved)
+Backend flush:    for each cell: theme.resolve_style(cell.style) → fg/bg/attrs → emit
+Theme change:     backend.invalidate() → full re-flush (no view redraw needed)
+```
 
 ### Compositable (Read Access for Compositing)
 
@@ -297,7 +316,35 @@ pub trait Compositable: Send {
 Graphics bubble up through the tree as metadata. Only the backend renders them.
 A terminal that doesn't support graphics ignores `graphics()`.
 
-### Graphic Types
+### Transparency (Two Kinds)
+
+**(a) View-through transparency** — cell is skipped during blit, parent content
+shows through. Used for non-rectangular overlays (rounded corners, cutouts).
+
+```rust
+Cell::transparent()       // width=255 sentinel
+Cell::is_transparent()    // checked during blit
+```
+
+During `Buffer::blit()`, transparent cells are skipped — parent's cell preserved.
+
+**(b) Graphic-through transparency** — cell has text (fg) but no background fill,
+so the same view's graphic shows behind the text. Cell is opaque to parent.
+
+```rust
+Color::Transparent        // bg variant — backend skips bg fill
+```
+
+Backend logic: if `resolved_style.bg == Transparent`, don't emit background
+escape / don't fill pixel rect → graphic underneath is visible.
+
+| Cell state | Parent shows through? | Own graphic shows through? |
+|---|---|---|
+| Normal (fg+bg) | No | No |
+| bg=Transparent | No | Yes |
+| Cell::transparent() | Yes | N/A |
+
+### Graphic Types & Clipping
 
 ```rust
 pub enum Graphic {
@@ -307,7 +354,29 @@ pub enum Graphic {
     Cached(u64),
     File(PathBuf),
 }
+
+pub enum Fit {
+    Fill,       // stretch to fill rect (ignore aspect ratio)
+    Contain,    // fit within rect preserving aspect ratio (letterbox)
+    Cover,      // fill rect preserving aspect ratio (crop overflow)
+    None,       // native size, clipped to rect
+}
+
+pub struct GraphicLayer {
+    pub rect: Rect,       // bounding box in cells
+    pub clip: Rect,       // visible portion after clipping
+    pub graphic: Graphic,
+    pub z_order: i16,
+    pub opacity: u8,
+    pub fit: Fit,
+}
 ```
+
+**Clipping flow during compositing:**
+1. Leaf creates graphic: `rect=(0,0,20,10)`, `clip=rect` (full)
+2. Parent composites: `rect += child.origin`, `clip = clip ∩ parent_bounds`
+3. Sibling occlusion (higher z): `clip = clip \ sibling.rect`
+4. Backend receives final `rect + clip` → renders only the clip portion
 
 ### Region (Visible Area)
 
@@ -495,18 +564,24 @@ Groups translate mouse coordinates before dispatching to children:
 pub trait Backend: Send {
     fn enter(&mut self);
     fn leave(&mut self);
-    fn size(&self) -> (u16, u16);
-    fn flush(&mut self, output: &dyn Compositable);
+    fn display_info(&self) -> DisplayInfo;
+    fn flush(&mut self, output: &dyn Compositable, theme: &dyn Theme);
     fn poll_event(&mut self, timeout: Duration) -> Option<Event>;
     fn invalidate(&mut self);
     fn supports_graphics(&self) -> bool;
+    fn color_mode(&self) -> Option<ColorMode>;
+    fn clipboard(&self) -> Option<&dyn Clipboard>;
 }
 ```
 
-Backend consumes `Compositable`:
-- Renders cells (diff flush for efficiency)
+Backend consumes `Compositable` + `Theme`:
+- Resolves `StyleId → ResolvedStyle` via Theme at flush time
+- Resolves `GlyphId → Glyph` for any glyph-based rendering
+- Diff-flushes cells (compares semantic `(ch, StyleId, width)` tuples)
+- On theme change: `invalidate()` forces full re-flush (no view redraw)
 - Renders graphics if supported (Kitty, sixel, X11)
 - Clips to visible region
+- Detects system color mode (dark/light) for auto-theme selection
 
 ---
 

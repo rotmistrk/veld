@@ -1,62 +1,38 @@
 //! GroupCore<C> — generic group view. Implements View once for all groups.
 
+mod dispatch;
+
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use crate::buffer::Buffer;
 use crate::compositable::Compositable;
 use crate::drawable::Drawable;
-use crate::event::{
-    Event, EventCollector, GroupParentHandle, HandleResult, MouseEvent,
-    ParentHandle, ViewId, ViewOptions,
-};
+use crate::event::{Event, EventCollector, GroupParentHandle, HandleResult, ParentHandle, ViewId, ViewOptions};
 use crate::geometry::{Point, Size};
+use crate::group_chrome::{ChildSlot, GroupChrome};
 use crate::layout::{Layout, SizeHint};
 use crate::theme::Theme;
 use crate::view::View;
 
-/// Associated data for a child in a group.
-pub struct ChildSlot {
-    pub(crate) origin: Point,
-    pub(crate) z_order: i16,
-    pub(crate) child: Box<dyn View>,
-}
-
-/// User implements this for group chrome (non-geometric decoration).
-pub trait GroupChrome: Send {
-    /// Draw own decoration into buffer (borders drawn by group from layout).
-    fn draw(
-        &mut self,
-        buf: &mut dyn Drawable,
-        size: Size,
-        slots: &[ChildSlot],
-        focused_idx: usize,
-    );
-
-    /// Handle event (chrome-specific, e.g. tab switching keys).
-    fn handle_event(&mut self, _event: &Event) -> HandleResult {
-        HandleResult::Ignored
-    }
-}
-
 /// Generic group view.
 pub struct GroupCore<C: GroupChrome> {
     id: ViewId,
-    chrome: C,
+    pub(crate) chrome: C,
     layout: Box<dyn Layout>,
     buffer: Buffer,
     size: Size,
     self_dirty: bool,
     tree_dirty: Arc<AtomicBool>,
     focused: bool,
-    slots: Vec<ChildSlot>,
-    focused_idx: usize,
+    pub(crate) slots: Vec<ChildSlot>,
+    pub(crate) focused_idx: usize,
     parent: Option<Arc<dyn ParentHandle>>,
     collector: Arc<EventCollector>,
 }
 
 impl<C: GroupChrome> GroupCore<C> {
-    pub fn new(chrome: C, layout: Box<dyn Layout>, theme: Arc<Theme>) -> Self {
+    pub fn new(chrome: C, layout: Box<dyn Layout>, theme: Arc<dyn Theme>) -> Self {
         Self {
             id: ViewId::new(),
             chrome,
@@ -114,68 +90,7 @@ impl<C: GroupChrome> GroupCore<C> {
         self.do_layout();
     }
 
-    /// Three-phase event dispatch.
-    fn dispatch(&mut self, event: &Event) -> HandleResult {
-        // Phase 1: preprocess
-        for slot in &mut self.slots {
-            if slot.child.options().preprocess
-                && slot.child.handle_event(event) == HandleResult::Consumed
-            {
-                return HandleResult::Consumed;
-            }
-        }
-        // Phase 2: focused/modal
-        let target = self.modal_index().unwrap_or(self.focused_idx);
-        if let Some(slot) = self.slots.get_mut(target) {
-            if slot.child.handle_event(event) == HandleResult::Consumed {
-                return HandleResult::Consumed;
-            }
-        }
-        // Phase 3: postprocess
-        for slot in &mut self.slots {
-            if slot.child.options().postprocess
-                && slot.child.handle_event(event) == HandleResult::Consumed
-            {
-                return HandleResult::Consumed;
-            }
-        }
-        HandleResult::Ignored
-    }
-
-    fn dispatch_mouse(&mut self, mouse: &MouseEvent) -> HandleResult {
-        let hit = self.slots.iter_mut()
-            .filter(|s| {
-                let sz = s.child.size();
-                mouse.x >= s.origin.x
-                    && mouse.y >= s.origin.y
-                    && mouse.x < s.origin.x + sz.w
-                    && mouse.y < s.origin.y + sz.h
-            })
-            .max_by_key(|s| s.z_order);
-
-        if let Some(slot) = hit {
-            let translated = Event::Mouse(MouseEvent {
-                x: mouse.x.saturating_sub(slot.origin.x),
-                y: mouse.y.saturating_sub(slot.origin.y),
-                abs_x: mouse.abs_x,
-                abs_y: mouse.abs_y,
-                sub_x: mouse.sub_x,
-                sub_y: mouse.sub_y,
-                action: mouse.action,
-                button: mouse.button,
-                modifiers: mouse.modifiers,
-            });
-            slot.child.handle_event(&translated)
-        } else {
-            HandleResult::Ignored
-        }
-    }
-
-    fn modal_index(&self) -> Option<usize> {
-        self.slots.iter().position(|s| s.child.options().modal)
-    }
-
-    fn mark_self_dirty(&mut self) {
+    pub(crate) fn mark_self_dirty(&mut self) {
         self.self_dirty = true;
         self.tree_dirty.store(true, Ordering::Relaxed);
         if let Some(p) = &self.parent {
@@ -184,18 +99,14 @@ impl<C: GroupChrome> GroupCore<C> {
     }
 
     fn do_layout(&mut self) {
-        let hints: Vec<SizeHint> = self.slots.iter()
-            .map(|s| s.child.size_hint())
-            .collect();
+        let hints: Vec<SizeHint> = self.slots.iter().map(|s| s.child.size_hint()).collect();
         let result = self.layout.compute(self.size, &hints);
         for (slot, geom) in self.slots.iter_mut().zip(result.slots.iter()) {
             slot.origin = geom.origin;
-            let child_size = geom.size;
-            if slot.child.size() != child_size {
-                slot.child.resize(child_size);
+            if slot.child.size() != geom.size {
+                slot.child.resize(geom.size);
             }
         }
-        // Line segments stored for render — TODO: store in self
     }
 
     fn make_child_handle(&self) -> Arc<dyn ParentHandle> {
@@ -207,17 +118,12 @@ impl<C: GroupChrome> GroupCore<C> {
     }
 
     fn recomposite(&mut self) {
-        self.buffer.fill_rect(
-            0, 0, self.size.w, self.size.h, ' ',
-        );
-
+        self.buffer.fill_rect(0, 0, self.size.w, self.size.h, ' ');
         let mut indices: Vec<usize> = (0..self.slots.len()).collect();
         indices.sort_by_key(|&i| self.slots[i].z_order);
-
         for &i in &indices {
             let slot = &self.slots[i];
-            let contents = slot.child.contents();
-            self.buffer.blit(contents, slot.origin);
+            self.buffer.blit(slot.child.contents(), slot.origin);
         }
     }
 }
@@ -230,12 +136,8 @@ impl<C: GroupChrome + Send> View for GroupCore<C> {
     }
 
     fn draw(&mut self) {
-        self.chrome.draw(
-            &mut self.buffer,
-            self.size,
-            &self.slots,
-            self.focused_idx,
-        );
+        self.chrome
+            .draw(&mut self.buffer, self.size, &self.slots, self.focused_idx);
     }
 
     fn render(&mut self) {
@@ -243,18 +145,15 @@ impl<C: GroupChrome + Send> View for GroupCore<C> {
         if !self.self_dirty && !tree {
             return;
         }
-
         if self.self_dirty {
             self.draw();
             self.self_dirty = false;
         }
-
         for slot in &mut self.slots {
             if slot.child.dirty() {
                 slot.child.render();
             }
         }
-
         self.recomposite();
     }
 
@@ -271,7 +170,7 @@ impl<C: GroupChrome + Send> View for GroupCore<C> {
     }
 
     fn size_hint(&self) -> SizeHint {
-        SizeHint::default() // TODO: compute from layout + children
+        SizeHint::default()
     }
 
     fn resize(&mut self, size: Size) {

@@ -1,47 +1,46 @@
 //! Cell — single character cell in a buffer.
 
-/// Terminal color.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Color {
-    #[default]
-    Reset,
-    Ansi(u8),
-    Rgb(u8, u8, u8),
-}
+use crate::style::StyleId;
 
-/// Text attributes.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Attrs {
-    pub bold: bool,
-    pub dim: bool,
-    pub italic: bool,
-    pub underline: bool,
-    pub reverse: bool,
-    pub strikethrough: bool,
-}
-
-/// Style — fg + bg + attributes.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Style {
-    pub fg: Color,
-    pub bg: Color,
-    pub attrs: Attrs,
-}
-
-/// A single cell in the buffer.
+/// A single cell in the buffer. Carries semantic style, not resolved colors.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Cell {
     pub ch: char,
-    pub style: Style,
+    pub style: StyleId,
+    /// Display width: 1=normal, 2=wide primary, 0=wide continuation, 255=transparent.
     pub width: u8,
+}
+
+impl Cell {
+    pub fn new(ch: char, style: StyleId, width: u8) -> Self {
+        Self { ch, style, width }
+    }
+
+    pub fn blank() -> Self {
+        Self {
+            ch: ' ',
+            style: StyleId::DEFAULT,
+            width: 1,
+        }
+    }
+
+    /// Transparent cell — skipped during compositing (parent shows through).
+    pub fn transparent() -> Self {
+        Self {
+            ch: '\0',
+            style: StyleId::DEFAULT,
+            width: u8::MAX,
+        }
+    }
+
+    /// Whether this cell is skipped during blit (view-through transparency).
+    pub fn is_transparent(&self) -> bool {
+        self.width == u8::MAX
+    }
 }
 
 impl Default for Cell {
     fn default() -> Self {
-        Self {
-            ch: ' ',
-            style: Style::default(),
-            width: 1,
-        }
+        Self::blank()
     }
 }

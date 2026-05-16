@@ -6,6 +6,7 @@ use std::time::Duration;
 use crate::compositable::Compositable;
 use crate::event::Event;
 use crate::geometry::Size;
+use crate::theme::Theme;
 
 /// Physical pixel dimensions of a single text cell (monospaced font).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -17,7 +18,10 @@ pub struct CellMetrics {
 impl Default for CellMetrics {
     fn default() -> Self {
         // Terminal fallback: 1:1 (no pixel info available).
-        Self { width_px: 1, height_px: 1 }
+        Self {
+            width_px: 1,
+            height_px: 1,
+        }
     }
 }
 
@@ -43,8 +47,8 @@ pub trait Backend: Send {
     fn leave(&mut self);
     /// Current display info (size, cell metrics, DPI).
     fn display_info(&self) -> DisplayInfo;
-    /// Flush rendered output to display.
-    fn flush(&mut self, output: &dyn Compositable);
+    /// Flush rendered output to display. Backend resolves StyleId → colors via theme.
+    fn flush(&mut self, output: &dyn Compositable, theme: &dyn Theme);
     /// Poll for next event with timeout. None = timeout expired.
     fn poll_event(&mut self, timeout: Duration) -> Option<Event>;
     /// Force full redraw on next flush.
@@ -52,6 +56,10 @@ pub trait Backend: Send {
     /// Whether this backend supports inline graphics rendering.
     fn supports_graphics(&self) -> bool {
         false
+    }
+    /// Detect system color mode (dark/light). None = unknown.
+    fn color_mode(&self) -> Option<crate::theme::ColorMode> {
+        None
     }
     /// Access to system clipboard. None if unavailable.
     fn clipboard(&self) -> Option<&dyn Clipboard> {
