@@ -1,0 +1,72 @@
+#!/bin/bash
+# Pre-commit hook: code quality checks
+# ALL checks MUST pass. Zero tolerance for failures.
+set -e
+
+echo "🔍 Running pre-commit checks..."
+
+# 1. Format check
+echo "  fmt..."
+cargo fmt --all -- --check || { echo "❌ Run 'cargo fmt'"; exit 1; }
+
+# 2. Clippy (zero warnings)
+echo "  clippy..."
+cargo clippy --workspace -- -D warnings || { echo "❌ Clippy errors"; exit 1; }
+
+# 3. File length: max 240 CODE lines (blank lines and comment-only lines do NOT count)
+echo "  file length..."
+MAX_CODE_LINES=240
+VIOLATIONS=""
+for f in $(find veld-core/src veld-render/src veld-widgets/src -name '*.rs' 2>/dev/null); do
+    CODE_LINES=$(sed 's/[[:space:]]*$//' "$f" | grep -v '^\s*$' | grep -v '^\s*//' | grep -v '^\s*\*' | grep -v '^\s*/\*' | grep -v '^\s*\*/' | wc -l | tr -d ' ')
+    if [ "$CODE_LINES" -gt "$MAX_CODE_LINES" ]; then
+        VIOLATIONS="$VIOLATIONS\n  $f: $CODE_LINES code lines (max $MAX_CODE_LINES)"
+    fi
+done
+if [ -n "$VIOLATIONS" ]; then
+    echo -e "❌ Files exceed $MAX_CODE_LINES code lines:$VIOLATIONS"
+    exit 1
+fi
+
+# 4. ALL tests MUST pass. Zero failures allowed.
+echo "  tests..."
+TEST_OUTPUT=$(cargo test --workspace --no-fail-fast 2>&1)
+TEST_EXIT=$?
+if [ $TEST_EXIT -ne 0 ]; then
+    echo "$TEST_OUTPUT" | grep -E "FAILED|^error|failures:" | head -20
+    echo "❌ Tests failed (exit code $TEST_EXIT)"
+    exit 1
+fi
+if ! echo "$TEST_OUTPUT" | grep -q "test result:"; then
+    echo "❌ No test results found — tests did not run!"
+    exit 1
+fi
+if echo "$TEST_OUTPUT" | grep -q "FAILED"; then
+    echo "$TEST_OUTPUT" | grep "FAILED"
+    echo "❌ Test failures detected"
+    exit 1
+fi
+LIB_OUTPUT=$(cargo test --workspace --tests 2>&1)
+if echo "$LIB_OUTPUT" | grep -qE '[1-9][0-9]* ignored'; then
+    echo "$LIB_OUTPUT" | grep 'ignored'
+    echo "❌ Tests were skipped/ignored — all tests must run"
+    exit 1
+fi
+
+# 5. No struct-to-struct dependencies (only trait-to-trait or struct-to-trait)
+echo "  no pub fields on components..."
+FIELD_VIOLATIONS=""
+for f in $(find veld-core/src veld-render/src veld-widgets/src -name '*.rs' 2>/dev/null); do
+    # Skip value types (geometry, cell, event enums)
+    echo "$f" | grep -qE '(geometry|cell)\.rs$' && continue
+    HITS=$(grep -n '^\s*pub [a-z]' "$f" | grep -v 'pub fn\|pub trait\|pub struct\|pub enum\|pub type\|pub mod\|pub use\|pub const\|pub static\|pub(crate)' || true)
+    if [ -n "$HITS" ]; then
+        FIELD_VIOLATIONS="$FIELD_VIOLATIONS\n  $f:\n$HITS"
+    fi
+done
+if [ -n "$FIELD_VIOLATIONS" ]; then
+    echo -e "⚠️  Public fields found (prefer trait methods):$FIELD_VIOLATIONS"
+    # Warning only for now — enable exit 1 when ready
+fi
+
+echo "✅ All checks passed"

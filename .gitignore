@@ -1,0 +1,9 @@
+/target
+Cargo.lock
+.kairn*
+.kiro/agents/kairn.json
+*.log
+*.tmp
+*~
+#*#
+tmp/

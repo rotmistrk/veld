@@ -1,0 +1,9 @@
+[package]
+name = "veld-core"
+version = "0.1.0"
+edition = "2021"
+description = "Veld TUI framework core — View, Group, Buffer, events, palette, glyphs. Zero I/O."
+
+[dependencies]
+log = "0.4"
+unicode-width = "0.2"

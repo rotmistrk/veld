@@ -1,0 +1,3 @@
+[workspace]
+members = ["veld-core", "veld-render", "veld-widgets"]
+resolver = "2"

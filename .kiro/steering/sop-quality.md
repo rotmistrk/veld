@@ -1,0 +1,63 @@
+# SOP: Code Quality Gates
+
+## Pre-Commit Checks (Automated)
+
+These run on every commit via the pre-commit hook:
+
+1. `cargo fmt --check` — formatting
+2. `cargo clippy -- -D warnings` — lint (warnings are errors)
+3. `cargo test` — all tests pass
+4. `grep` checks:
+   - No `unsafe` in veld-core or veld-widgets
+   - No `pub` fields on non-value-type structs
+   - No `unwrap()` or `expect()` outside test code
+   - No `pub use *` (glob re-exports)
+
+## Manual Review Gates (For Agents)
+
+Before submitting any change, verify:
+
+### Structural
+- [ ] No struct-to-struct dependencies introduced
+- [ ] No public fields added to component structs
+- [ ] Visibility is minimal (private > pub(super) > pub(crate) > pub)
+- [ ] File stays under 240 lines
+- [ ] Functions stay under 40 lines
+- [ ] Lines stay under 120 chars
+
+### Semantic
+- [ ] draw() never touches children
+- [ ] render() never called on non-dirty views
+- [ ] Position is never read/set by a child
+- [ ] Events emitted through ParentHandle, not return values
+- [ ] StyleId used for styling (no hardcoded colors in views)
+
+### Testing
+- [ ] New functionality has tests
+- [ ] Tests are not ignored
+- [ ] Edge cases covered (empty buffer, zero size, wide chars at boundary)
+
+## Value Types (Exempt from Field Privacy Rule)
+
+These structs MAY have `pub` fields:
+
+- `Size`, `Point`, `Rect`
+- `Cell`
+- `Style`, `StyleId`, `Attrs`, `Color`
+- `ViewOptions`
+- `Region`
+- `Event` variants (enum fields)
+- `KeyMod`
+
+Everything else is a **component** and must have private fields.
+
+## Forbidden Patterns
+
+| Pattern | Reason | Fix |
+|---------|--------|-----|
+| `unsafe` in core/widgets | Rule 10 | Redesign without unsafe |
+| `.unwrap()` in non-test | Panics in library code | Use `?` or handle explicitly |
+| `pub use module::*` | Unauditable API surface | Explicit re-exports |
+| Direct field access on Buffer/Leaf/GroupCore | Encapsulation violation | Use accessor methods |
+| `impl` block reaching into another struct's internals | Coupling | Go through trait |
+| Hardcoded `Color::*` in view draw code | Not theme-able | Use StyleId + Palette |

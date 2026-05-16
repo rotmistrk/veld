@@ -1,0 +1,13 @@
+[package]
+name = "veld-render"
+version = "0.1.0"
+edition = "2021"
+description = "Terminal backend for Veld — CrosstermBackend, TermBuf, color, text utilities"
+
+[dependencies]
+veld-core = { path = "../veld-core" }
+crossterm = "0.28"
+log = "0.4"
+vte = "0.13"
+unicode-width = "0.2"
+libc = "0.2"

@@ -1,0 +1,10 @@
+[package]
+name = "veld-widgets"
+version = "0.1.0"
+edition = "2021"
+description = "Concrete Veld widgets — LeafContent and GroupChrome implementations"
+
+[dependencies]
+veld-core = { path = "../veld-core" }
+veld-render = { path = "../veld-render" }
+log = "0.4"
