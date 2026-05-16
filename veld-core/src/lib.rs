@@ -23,4 +23,6 @@ pub mod token_map;
 pub mod view;
 
 #[cfg(test)]
-mod buffer_tests;
+mod border_tests;
+#[cfg(test)]
+mod wide_char_tests;

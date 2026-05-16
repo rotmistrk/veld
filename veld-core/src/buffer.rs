@@ -57,6 +57,11 @@ impl Buffer {
             let prev = self.idx(x - 1, y);
             self.cells[prev] = Cell::new(' ', self.cells[prev].style(), 1);
         }
+        // Overwriting first half of a wide char → clear second half
+        if self.cells[i].width() == 2 && x + 1 < self.width {
+            let next = self.idx(x + 1, y);
+            self.cells[next] = Cell::new(' ', self.cells[next].style(), 1);
+        }
         self.cells[i] = Cell::new(ch, style, cw);
         // Wide char: mark continuation cell
         if cw == 2 {
