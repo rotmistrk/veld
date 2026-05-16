@@ -49,10 +49,16 @@ fn draw_buffer(stdout: &mut io::Stdout, buf: &Buffer) -> io::Result<()> {
 fn make_bordered(w: u16, h: u16, theme: Arc<BasicTheme>) -> Buffer {
     let mut buf = Buffer::new(w, h, theme);
     let glyph = GlyphId::BORDER_WINDOW;
-    buf.hline(0, 0, w as i16 - 1, glyph);
-    buf.hline(h as i16 - 1, 0, w as i16 - 1, glyph);
-    buf.vline(0, 0, h as i16 - 1, glyph);
-    buf.vline(w as i16 - 1, 0, h as i16 - 1, glyph);
+    // Lines exclude corners
+    buf.hline(0, 1, w as i16 - 2, glyph);
+    buf.hline(h as i16 - 1, 1, w as i16 - 2, glyph);
+    buf.vline(0, 1, h as i16 - 2, glyph);
+    buf.vline(w as i16 - 1, 1, h as i16 - 2, glyph);
+    // Explicit corners
+    buf.put_char(Point::new(0, 0), '┌');
+    buf.put_char(Point::new(w - 1, 0), '┐');
+    buf.put_char(Point::new(0, h - 1), '└');
+    buf.put_char(Point::new(w - 1, h - 1), '┘');
     buf
 }
 

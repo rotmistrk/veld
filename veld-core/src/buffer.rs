@@ -178,13 +178,7 @@ impl Drawable for Buffer {
         let x1 = (b.min(self.width as i16 - 1)) as u16;
         let row = y as u16;
         for col in x0..=x1 {
-            let bits = match (col == x0, col == x1) {
-                (true, true) => LEFT | RIGHT,
-                (true, false) => RIGHT,
-                (false, true) => LEFT,
-                (false, false) => LEFT | RIGHT,
-            };
-            self.draw_line_cell(col, row, bits, &lc);
+            self.draw_line_cell(col, row, LEFT | RIGHT, &lc);
         }
     }
 
@@ -205,13 +199,7 @@ impl Drawable for Buffer {
         let y1 = (b.min(self.height as i16 - 1)) as u16;
         let col = x as u16;
         for row in y0..=y1 {
-            let bits = match (row == y0, row == y1) {
-                (true, true) => UP | DOWN,
-                (true, false) => DOWN,
-                (false, true) => UP,
-                (false, false) => UP | DOWN,
-            };
-            self.draw_line_cell(col, row, bits, &lc);
+            self.draw_line_cell(col, row, UP | DOWN, &lc);
         }
     }
 }
