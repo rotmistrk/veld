@@ -7,7 +7,7 @@ use crate::compositable::{Compositable, GraphicLayer};
 use crate::drawable::{Drawable, ViewBuffer};
 use crate::geometry::{Point, Rect, Size};
 use crate::region::Region;
-use crate::style::{GlyphId, StyleId};
+use crate::style::{Glyph, GlyphId, LineChars, StyleId};
 use crate::theme::Theme;
 
 /// Owned cell grid. Private fields, accessed through Drawable/Compositable.
@@ -77,7 +77,7 @@ impl Default for Buffer {
     }
 }
 
-// ─── Compositable (read API) ────────────────────────────
+// ─── Compositable (read API) ──────────────────────────
 
 impl Compositable for Buffer {
     fn cells(&self) -> &[Cell] {
@@ -101,7 +101,21 @@ impl Compositable for Buffer {
     }
 }
 
-// ─── Drawable (write API) ───────────────────────────────
+// ─── Line connector helpers ─────────────────────────
+
+use crate::line_connect::{bits_to_char, char_to_bits, DOWN, LEFT, RIGHT, UP};
+
+// ─── Drawable (write API) ───────────────────────────
+
+impl Buffer {
+    fn draw_line_cell(&mut self, x: u16, y: u16, new_bits: u8, lc: &LineChars) {
+        let existing = self.cells[self.idx(x, y)].ch();
+        let old_bits = char_to_bits(existing, lc);
+        let combined = old_bits | new_bits;
+        let ch = bits_to_char(combined, lc);
+        self.put_cell(x, y, ch, self.current_style, 1);
+    }
+}
 
 impl Drawable for Buffer {
     fn set_style(&mut self, id: StyleId) {
@@ -147,12 +161,46 @@ impl Drawable for Buffer {
         }
     }
 
-    fn hline(&mut self, _y: i16, _x_start: i16, _x_end: i16, _glyph_id: GlyphId) {
-        // TODO: smart connector logic in milestone 1
+    fn hline(&mut self, y: i16, x_start: i16, x_end: i16, glyph_id: GlyphId) {
+        let lc = match self.theme.resolve_glyph(glyph_id) {
+            Glyph::Line(lc) => lc,
+            _ => return,
+        };
+        if y < 0 || y >= self.height as i16 {
+            return;
+        }
+        let (a, b) = if x_start <= x_end {
+            (x_start, x_end)
+        } else {
+            (x_end, x_start)
+        };
+        let x0 = a.max(0) as u16;
+        let x1 = (b.min(self.width as i16 - 1)) as u16;
+        let row = y as u16;
+        for col in x0..=x1 {
+            self.draw_line_cell(col, row, LEFT | RIGHT, &lc);
+        }
     }
 
-    fn vline(&mut self, _x: i16, _y_start: i16, _y_end: i16, _glyph_id: GlyphId) {
-        // TODO: smart connector logic in milestone 1
+    fn vline(&mut self, x: i16, y_start: i16, y_end: i16, glyph_id: GlyphId) {
+        let lc = match self.theme.resolve_glyph(glyph_id) {
+            Glyph::Line(lc) => lc,
+            _ => return,
+        };
+        if x < 0 || x >= self.width as i16 {
+            return;
+        }
+        let (a, b) = if y_start <= y_end {
+            (y_start, y_end)
+        } else {
+            (y_end, y_start)
+        };
+        let y0 = a.max(0) as u16;
+        let y1 = (b.min(self.height as i16 - 1)) as u16;
+        let col = x as u16;
+        for row in y0..=y1 {
+            self.draw_line_cell(col, row, UP | DOWN, &lc);
+        }
     }
 }
 
@@ -183,8 +231,26 @@ impl ViewBuffer for Buffer {
                 if cells[si].is_transparent() {
                     continue;
                 }
-                let di = self.idx(origin.x() + col, origin.y() + row);
-                self.cells[di] = cells[si].clone();
+                // Case 1: wide char primary at last visible column → write space
+                let cell = if cells[si].width() == 2 && col + 1 >= src_w {
+                    Cell::new(' ', cells[si].style(), 1)
+                } else {
+                    cells[si].clone()
+                };
+                let dx = origin.x() + col;
+                let dy = origin.y() + row;
+                let di = self.idx(dx, dy);
+                // Case 2: overwriting continuation cell → clear its primary
+                if self.cells[di].width() == 0 && dx > 0 {
+                    let pi = self.idx(dx - 1, dy);
+                    self.cells[pi] = Cell::new(' ', self.cells[pi].style(), 1);
+                }
+                // Case 3: overwriting primary of wide char → clear continuation
+                if self.cells[di].width() == 2 && dx + 1 < self.width {
+                    let ci = self.idx(dx + 1, dy);
+                    self.cells[ci] = Cell::new(' ', self.cells[ci].style(), 1);
+                }
+                self.cells[di] = cell;
             }
         }
     }

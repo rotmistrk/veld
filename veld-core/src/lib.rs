@@ -14,9 +14,13 @@ pub mod group;
 pub mod group_chrome;
 pub mod layout;
 pub mod leaf;
+pub(crate) mod line_connect;
 pub mod region;
 pub mod style;
 pub mod theme;
 pub mod theme_presets;
 pub mod token_map;
 pub mod view;
+
+#[cfg(test)]
+mod buffer_tests;
