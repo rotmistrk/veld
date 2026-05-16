@@ -164,8 +164,35 @@ fn run() -> io::Result<()> {
     parent.blit(&b5, Point::new(0, 13)); // hdivider box
     parent.blit(&b6, Point::new(22, 13)); // vdivider box
     parent.blit(&b7, Point::new(44, 18)); // wide char stress
-                                          // Overlap: b6 overlaps b5's right edge for connector demo
-    parent.blit(&b6, Point::new(18, 13));
+
+    // Wide char clipping demo: CJK text, then a narrow border blitted on top
+    // covering the right half of a wide char
+    let mut b8 = Buffer::new(20, 2, theme.clone());
+    b8.print(Point::new(0, 0), "你好世界测试宽字符");
+    b8.print(Point::new(0, 1), "你好世界测试宽字符");
+    parent.blit(&b8, Point::new(58, 1));
+    // Blit a 1-wide border column on top of b8's wide chars (covers right halves)
+    let mut border_col = Buffer::new(1, 2, theme.clone());
+    border_col.put_char(Point::new(0, 0), '│');
+    border_col.put_char(Point::new(0, 1), '│');
+    parent.blit(&border_col, Point::new(63, 1)); // lands on a continuation cell
+
+    // Graphics placeholder: show "[IMG]" text where a graphic would be
+    let mut b9 = make_bordered(16, 4, theme.clone());
+    b9.print(Point::new(1, 1), "  [GRAPHIC]   ");
+    b9.print(Point::new(1, 2), "  sixel/kitty ");
+    // Add actual graphic metadata
+    use veld_core::compositable::{Fit, Graphic, GraphicLayer};
+    use veld_core::geometry::Rect;
+    b9.add_graphic(GraphicLayer::new(
+        Rect::new(1, 1, 14, 2),
+        Rect::new(1, 1, 14, 2),
+        Graphic::Cached(1),
+        -1,
+        255,
+        Fit::Contain,
+    ));
+    parent.blit(&b9, Point::new(58, 5));
 
     draw_buffer(&mut stdout, &parent)?;
     // Wait for keypress
