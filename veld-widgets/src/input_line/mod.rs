@@ -1,11 +1,15 @@
 //! InputLine — a single-line text editor LeafContent.
 
+mod complete;
 mod leaf;
 mod nav;
 mod select;
 
 use veld_core::event::{HandleResult, KeyCode, KeyEvent};
 
+use crate::completable::Completable;
+use crate::completer::Completer;
+use crate::completion::Completion;
 use crate::history::History;
 use crate::navigable::Navigable;
 use crate::selectable::Selectable;
@@ -22,6 +26,9 @@ pub struct InputLine {
     pub(super) history: Option<Box<dyn History>>,
     pub(super) history_index: Option<usize>,
     pub(super) stashed_text: String,
+    pub(super) completer: Option<Box<dyn Completer>>,
+    pub(super) completion_candidates: Vec<Completion>,
+    pub(super) completion_index: Option<usize>,
 }
 
 impl InputLine {
@@ -40,6 +47,9 @@ impl InputLine {
             history: None,
             history_index: None,
             stashed_text: String::new(),
+            completer: None,
+            completion_candidates: Vec::new(),
+            completion_index: None,
         }
     }
 
@@ -52,6 +62,17 @@ impl InputLine {
     pub fn with_history(mut self, history: Box<dyn History>) -> Self {
         self.history = Some(history);
         self
+    }
+
+    /// Attach a completion provider.
+    pub fn with_completer(mut self, completer: Box<dyn Completer>) -> Self {
+        self.completer = Some(completer);
+        self
+    }
+
+    /// Access completer (if attached).
+    pub fn completer(&self) -> Option<&dyn Completer> {
+        self.completer.as_deref()
     }
 
     /// Access history (if attached).
@@ -123,11 +144,39 @@ impl InputLine {
         let mods = key.modifiers();
         let shift = mods.shift();
         if mods.ctrl() && !mods.alt() {
+            if self.is_completing() {
+                self.dismiss_completions();
+            }
             return self.handle_ctrl(code, shift);
         }
         if mods.alt() {
             return HandleResult::Ignored;
         }
+        // Completion keys (highest priority)
+        match code {
+            KeyCode::Tab if self.is_completing() && shift => {
+                self.prev_completion();
+                return HandleResult::Consumed;
+            }
+            KeyCode::Tab if self.is_completing() => {
+                self.next_completion();
+                return HandleResult::Consumed;
+            }
+            KeyCode::Tab if !shift => {
+                self.complete();
+                return HandleResult::Consumed;
+            }
+            KeyCode::Enter if self.is_completing() => {
+                self.accept_completion();
+                return HandleResult::Consumed;
+            }
+            KeyCode::Esc if self.is_completing() => {
+                self.dismiss_completions();
+                return HandleResult::Consumed;
+            }
+            _ => {}
+        }
+        // Navigation keys
         match code {
             KeyCode::Up if self.history.is_some() => {
                 self.navigate_up();
@@ -147,6 +196,10 @@ impl InputLine {
                 return HandleResult::Consumed;
             }
             _ => {}
+        }
+        // Typing dismisses completions
+        if self.is_completing() {
+            self.dismiss_completions();
         }
         match code {
             KeyCode::Char(c) => {
