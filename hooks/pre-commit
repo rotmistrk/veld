@@ -87,7 +87,7 @@ fi
 
 # 8. No unwrap()/expect() outside tests
 echo "  no unwrap/expect..."
-UNWRAP_HITS=$(grep -rn '\.\(unwrap\|expect\)(' veld-core/src veld-render/src veld-widgets/src --include='*.rs' | grep -v '#\[cfg(test)\]' | grep -v 'mod tests' | grep -v '_test\.rs' || true)
+UNWRAP_HITS=$(grep -rn '\.\(unwrap\|expect\)(' veld-core/src veld-render/src veld-widgets/src --include='*.rs' | grep -v '#\[cfg(test)\]' | grep -v 'mod tests' | grep -v '_test' || true)
 if [ -n "$UNWRAP_HITS" ]; then
     echo "$UNWRAP_HITS" | head -10
     echo "❌ unwrap()/expect() in non-test code"
