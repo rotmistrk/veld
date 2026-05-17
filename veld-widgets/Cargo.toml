@@ -6,5 +6,6 @@ description = "Concrete Veld widgets — LeafContent and GroupChrome implementat
 
 [dependencies]
 veld-core = { path = "../veld-core" }
+veld-edit = { path = "../veld-edit" }
 veld-render = { path = "../veld-render" }
 log = "0.4"
