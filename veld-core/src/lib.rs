@@ -9,6 +9,7 @@ pub mod cell;
 pub mod compositable;
 pub mod drawable;
 pub mod event;
+pub mod focus;
 pub mod geometry;
 pub mod group;
 pub mod group_chrome;

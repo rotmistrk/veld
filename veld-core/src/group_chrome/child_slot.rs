@@ -39,6 +39,14 @@ impl ChildSlot {
         self.child.options()
     }
 
+    pub fn focusable(&self) -> bool {
+        self.child.options().is_focusable()
+    }
+
+    pub fn size(&self) -> Size {
+        self.child.size()
+    }
+
     pub fn child_contents(&self) -> &dyn Compositable {
         self.child.contents()
     }

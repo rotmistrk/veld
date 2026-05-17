@@ -8,6 +8,7 @@ pub enum KeyCode {
     Backspace,
     Delete,
     Tab,
+    BackTab,
     Up,
     Down,
     Left,

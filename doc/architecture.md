@@ -549,6 +549,71 @@ Built into `GroupCore`:
 
 ---
 
+## Focus Strategy
+
+Focus navigation is configurable per group via `Box<dyn FocusStrategy>`.
+Different groups use different strategies:
+
+| Strategy | Navigation | Use case |
+|----------|-----------|----------|
+| `LinearFocus` | Tab/Shift+Tab cycles in insertion order | Default for most groups |
+| `SpatialFocus` | Arrow keys move to nearest neighbor in that direction | Dialogs, toolbars, grids |
+| `ContainerFocus` | Tab enters/exits group; arrows navigate within | Panels, split panes |
+
+### FocusStrategy trait
+
+```rust
+pub trait FocusStrategy: Send {
+    /// Handle a focus-navigation key. Returns the new focused index, or None
+    /// if the key is not a focus key for this strategy.
+    fn navigate(
+        &self,
+        key: &KeyEvent,
+        current: usize,
+        slots: &[ChildSlot],
+    ) -> Option<usize>;
+
+    /// Whether this strategy consumes the given key (prevents delivery to child).
+    fn consumes_key(&self, key: &KeyEvent) -> bool;
+}
+```
+
+### LinearFocus
+
+- Tab → next focusable child (wraps)
+- Shift+Tab → previous focusable child (wraps)
+- Skips non-focusable children
+
+### SpatialFocus
+
+- Arrow keys move focus to the nearest focusable child in that direction
+- Distance metric: edge-to-edge distance between rects in the pressed direction
+- Ties broken by perpendicular center distance
+- Tab/Shift+Tab still work as linear fallback
+
+### ContainerFocus
+
+- Tab from outside → enters group, focuses first child
+- Tab from last child → exits group (returns None, parent handles)
+- Arrows within → spatial or linear depending on configuration
+
+### GroupCore integration
+
+GroupCore stores `focus_strategy: Box<dyn FocusStrategy>`. During dispatch phase 2,
+before delivering a key to the focused child, GroupCore consults the strategy:
+
+```
+if let Some(new_idx) = self.focus_strategy.navigate(key, focused, slots) {
+    self.set_focused(new_idx);
+    return HandleResult::Consumed;
+}
+// else deliver to focused child
+```
+
+Default: `LinearFocus` (backward compatible).
+
+---
+
 ## Mouse Coordinate Translation
 
 Groups translate mouse coordinates before dispatching to children:

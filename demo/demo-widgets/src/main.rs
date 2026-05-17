@@ -33,6 +33,7 @@ fn convert_key(ct: &crossterm::event::KeyEvent) -> Option<Event> {
         CtKey::Backspace => KeyCode::Backspace,
         CtKey::Delete => KeyCode::Delete,
         CtKey::Tab => KeyCode::Tab,
+        CtKey::BackTab => KeyCode::BackTab,
         CtKey::Up => KeyCode::Up,
         CtKey::Down => KeyCode::Down,
         CtKey::Left => KeyCode::Left,
