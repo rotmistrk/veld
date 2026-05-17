@@ -1,6 +1,6 @@
 //! Event dispatch logic for GroupCore (three-phase + mouse).
 
-use crate::event::{Event, HandleResult, MouseEvent};
+use crate::event::{Event, HandleResult, KeyEvent, MouseEvent};
 use crate::group::GroupCore;
 use crate::group_chrome::{ChildSlot, GroupChrome};
 
@@ -10,6 +10,12 @@ impl<C: GroupChrome> GroupCore<C> {
         // Phase 1: preprocess
         for slot in &mut self.slots {
             if slot.child_options().preprocess() && slot.handle_event(event) == HandleResult::Consumed {
+                return HandleResult::Consumed;
+            }
+        }
+        // Focus navigation (between phases 1 and 2)
+        if let Event::Key(key) = event {
+            if self.try_focus_navigate(key) {
                 return HandleResult::Consumed;
             }
         }
@@ -27,6 +33,17 @@ impl<C: GroupChrome> GroupCore<C> {
             }
         }
         HandleResult::Ignored
+    }
+
+    fn try_focus_navigate(&mut self, key: &KeyEvent) -> bool {
+        if !self.focus_strategy.consumes_key(key) {
+            return false;
+        }
+        if let Some(new_idx) = self.focus_strategy.navigate(key, self.focused_idx, &self.slots) {
+            self.focus_child(new_idx);
+            return true;
+        }
+        false
     }
 
     pub(crate) fn dispatch_mouse(&mut self, mouse: &MouseEvent) -> HandleResult {

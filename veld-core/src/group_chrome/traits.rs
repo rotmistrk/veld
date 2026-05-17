@@ -14,3 +14,8 @@ pub trait GroupChrome: Send {
         HandleResult::Ignored
     }
 }
+
+/// No-op chrome (no decoration). Useful for tests and wrapper groups.
+impl GroupChrome for () {
+    fn draw(&mut self, _buf: &mut dyn Drawable, _size: Size, _slots: &[ChildSlot], _focused_idx: usize) {}
+}

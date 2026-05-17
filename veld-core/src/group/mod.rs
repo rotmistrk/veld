@@ -9,6 +9,7 @@ use crate::buffer::Buffer;
 use crate::compositable::Compositable;
 use crate::drawable::{Drawable, ViewBuffer};
 use crate::event::{Event, EventCollector, GroupParentHandle, HandleResult, ParentHandle, ViewId, ViewOptions};
+use crate::focus::{FocusStrategy, LinearFocus};
 use crate::geometry::{Point, Size};
 use crate::group_chrome::{ChildSlot, GroupChrome};
 use crate::layout::{Layout, SizeHint};
@@ -20,6 +21,7 @@ pub struct GroupCore<C: GroupChrome> {
     id: ViewId,
     chrome: C,
     layout: Box<dyn Layout>,
+    focus_strategy: Box<dyn FocusStrategy>,
     buffer: Box<dyn ViewBuffer>,
     size: Size,
     self_dirty: bool,
@@ -37,6 +39,7 @@ impl<C: GroupChrome> GroupCore<C> {
             id: ViewId::new(),
             chrome,
             layout,
+            focus_strategy: Box::new(LinearFocus::new()),
             buffer: Box::new(Buffer::new(0, 0, theme)),
             size: Size::default(),
             self_dirty: true,
@@ -91,6 +94,10 @@ impl<C: GroupChrome> GroupCore<C> {
         &self.chrome
     }
 
+    pub fn focused_idx(&self) -> usize {
+        self.focused_idx
+    }
+
     pub fn chrome_mut(&mut self) -> &mut C {
         &mut self.chrome
     }
@@ -99,6 +106,10 @@ impl<C: GroupChrome> GroupCore<C> {
         self.layout = layout;
         self.mark_self_dirty();
         self.do_layout();
+    }
+
+    pub fn set_focus_strategy(&mut self, strategy: Box<dyn FocusStrategy>) {
+        self.focus_strategy = strategy;
     }
 
     fn mark_self_dirty(&mut self) {
