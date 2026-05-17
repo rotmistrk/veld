@@ -1,0 +1,14 @@
+[package]
+name = "demo-widgets"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[[bin]]
+name = "demo-widgets"
+path = "src/main.rs"
+
+[dependencies]
+veld-core = { path = "../../veld-core" }
+veld-widgets = { path = "../../veld-widgets" }
+crossterm = "0.28"

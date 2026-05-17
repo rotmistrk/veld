@@ -1,3 +1,3 @@
 [workspace]
-members = ["veld-core", "veld-render", "veld-widgets", "veld-test-util", "demo/demo-buffers"]
+members = ["veld-core", "veld-render", "veld-widgets", "veld-test-util", "demo/demo-buffers", "demo/demo-widgets"]
 resolver = "2"

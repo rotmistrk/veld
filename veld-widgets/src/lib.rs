@@ -29,6 +29,7 @@ mod tree_node;
 mod tree_table_source;
 mod tree_table_view;
 mod tree_view;
+mod window_chrome;
 
 pub use columnar::Columnar;
 pub use completable::Completable;
@@ -58,3 +59,4 @@ pub use tree_node::TreeNode;
 pub use tree_table_source::TreeTableSource;
 pub use tree_table_view::TreeTableView;
 pub use tree_view::TreeView;
+pub use window_chrome::WindowChrome;
