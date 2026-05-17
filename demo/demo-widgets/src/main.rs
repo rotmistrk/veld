@@ -194,12 +194,14 @@ fn run() -> io::Result<()> {
                 if k.code == CtKey::Char('q') && k.modifiers == KeyModifiers::NONE && focused != 0 {
                     break;
                 }
-                if k.code == CtKey::Tab && !k.modifiers.contains(KeyModifiers::CONTROL) {
-                    if k.modifiers.contains(KeyModifiers::SHIFT) {
-                        focused = (focused + WIDGET_COUNT - 1) % WIDGET_COUNT;
-                    } else {
-                        focused = (focused + 1) % WIDGET_COUNT;
+                if k.code == CtKey::BackTab {
+                    focused = (focused + WIDGET_COUNT - 1) % WIDGET_COUNT;
+                    if focused == 0 {
+                        let sel_all = Event::Key(KeyEvent::new(KeyCode::Char('a'), KeyMod::new(true, false, false)));
+                        let _ = widgets[0].handle_event(&sel_all);
                     }
+                } else if k.code == CtKey::Tab && !k.modifiers.contains(KeyModifiers::CONTROL) {
+                    focused = (focused + 1) % WIDGET_COUNT;
                     // Select all in InputLine when it gains focus
                     if focused == 0 {
                         let sel_all = Event::Key(KeyEvent::new(KeyCode::Char('a'), KeyMod::new(true, false, false)));
