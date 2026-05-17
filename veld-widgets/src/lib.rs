@@ -3,6 +3,7 @@
 mod completable;
 mod completer;
 mod completion;
+mod filterable;
 mod history;
 mod inline_editable;
 mod input_line;
@@ -18,6 +19,7 @@ mod text_nav;
 pub use completable::Completable;
 pub use completer::Completer;
 pub use completion::Completion;
+pub use filterable::Filterable;
 pub use history::History;
 pub use inline_editable::InlineEditable;
 pub use input_line::InputLine;
