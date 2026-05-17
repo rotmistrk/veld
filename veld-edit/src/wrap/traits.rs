@@ -1,4 +1,4 @@
-//! Wrap layout — logical↔physical coordinate mapping.
+//! Wrap layout trait and strategy enums.
 
 /// Strategy for wrapping long lines.
 pub enum WrapStrategy {
