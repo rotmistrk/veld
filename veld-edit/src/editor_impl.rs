@@ -2,6 +2,7 @@
 
 use crate::buffer::TextBuffer;
 use crate::cursor::Cursor;
+use crate::decoration::TextRange;
 use crate::editor::Editor;
 use crate::editor_ops::{EditorOps, ReplaceScope};
 use crate::motion::{Direction, Motion};
@@ -24,8 +25,12 @@ impl EditorOps for Editor {
         let (l, c) = (self.cursor().line(), self.cursor().col());
         self.buf_mut().insert_char(l, c, ch);
         self.undo_log_mut().record(EditOp::insert(l, c, &ch.to_string()));
+        let text = ch.to_string();
+        self.shift_marks_after_insert(l, c, &text);
         self.set_cursor(Cursor::new(l, c + 1));
         self.set_modified(true);
+        let range = TextRange::new(l, c, l, c);
+        self.emit_change(range, &text);
     }
 
     fn insert_text(&mut self, text: &str) {
@@ -36,8 +41,11 @@ impl EditorOps for Editor {
         let (l, c) = (self.cursor().line(), self.cursor().col());
         let end = self.insert_text_at(l, c, text);
         self.undo_log_mut().record(EditOp::insert(l, c, text));
+        self.shift_marks_after_insert(l, c, text);
         self.set_cursor(end);
         self.set_modified(true);
+        let range = TextRange::new(l, c, l, c);
+        self.emit_change(range, text);
     }
 
     fn newline(&mut self) {
@@ -48,8 +56,11 @@ impl EditorOps for Editor {
         let (l, c) = (self.cursor().line(), self.cursor().col());
         self.buf_mut().insert_newline(l, c);
         self.undo_log_mut().record(EditOp::insert(l, c, "\n"));
+        self.shift_marks_after_insert(l, c, "\n");
         self.set_cursor(Cursor::new(l + 1, 0));
         self.set_modified(true);
+        let range = TextRange::new(l, c, l, c);
+        self.emit_change(range, "\n");
     }
 
     fn delete(&mut self, motion: &Motion) {
@@ -63,13 +74,27 @@ impl EditorOps for Editor {
         } else {
             (target, cur)
         };
+        self.shift_marks_after_delete(s.line(), s.col(), e.line(), e.col());
+        let range = TextRange::new(s.line(), s.col(), e.line(), e.col());
         self.delete_range(s, e);
         self.set_cursor(s);
+        self.emit_change(range, "");
     }
 
     fn delete_selection(&mut self) {
         if self.is_read_only() {
             return;
+        }
+        if let Some(sel) = self.selection() {
+            if !sel.is_empty() {
+                let s = sel.start();
+                let e = sel.end();
+                self.shift_marks_after_delete(s.line(), s.col(), e.line(), e.col());
+                let range = TextRange::new(s.line(), s.col(), e.line(), e.col());
+                self.delete_selection_if_any();
+                self.emit_change(range, "");
+                return;
+            }
         }
         self.delete_selection_if_any();
     }

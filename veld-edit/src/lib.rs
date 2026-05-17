@@ -29,6 +29,12 @@ pub mod wrap;
 #[cfg(test)]
 mod buffer_tests;
 #[cfg(test)]
+mod decoration_tests;
+#[cfg(test)]
 mod editor_tests;
 #[cfg(test)]
+mod mark_tests;
+#[cfg(test)]
 mod undo_tests;
+#[cfg(test)]
+mod viewport_tests;

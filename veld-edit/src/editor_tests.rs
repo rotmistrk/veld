@@ -132,3 +132,43 @@ fn word_forward_motion() {
     ed.move_cursor(&Motion::WordForward);
     assert_eq!(ed.cursor_col(), 6); // 'w' in "world"
 }
+
+#[test]
+fn word_at_cursor_basic() {
+    let mut ed = Editor::new().with_text("hello world");
+    ed.move_cursor(&Motion::Column(2));
+    assert_eq!(ed.word_at_cursor(), Some("hello".to_string()));
+}
+
+#[test]
+fn apply_edit_replaces_range() {
+    use crate::decoration::TextRange;
+    let mut ed = Editor::new().with_text("hello world");
+    let range = TextRange::new(0, 0, 0, 5);
+    ed.apply_edit(&range, "goodbye");
+    assert_eq!(ed.buffer().line(0), Some("goodbye world"));
+}
+
+#[test]
+fn change_event_emitted() {
+    use crate::change_event::{ChangeEvent, ChangeListener};
+    use std::sync::{Arc, Mutex};
+
+    struct Recorder {
+        events: Arc<Mutex<Vec<ChangeEvent>>>,
+    }
+    impl ChangeListener for Recorder {
+        fn on_change(&mut self, event: &ChangeEvent) {
+            self.events.lock().unwrap().push(event.clone());
+        }
+    }
+
+    let events = Arc::new(Mutex::new(Vec::new()));
+    let mut ed = Editor::new();
+    ed.add_listener(Box::new(Recorder { events: events.clone() }));
+    ed.insert_char('a');
+    let evts = events.lock().unwrap();
+    assert_eq!(evts.len(), 1);
+    assert_eq!(evts[0].new_text(), "a");
+    assert_eq!(evts[0].version(), 1);
+}
