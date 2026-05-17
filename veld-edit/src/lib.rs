@@ -4,19 +4,27 @@
 //! (file, buffer, read-only), pluggable commands (via CommandRegistry).
 
 pub mod buffer;
+pub mod change_event;
 pub mod command;
 pub mod cursor;
+pub mod decoration;
+pub mod diff;
 pub mod document;
 pub mod editor;
+pub mod editor_api;
 mod editor_impl;
 pub mod editor_ops;
+pub mod fold;
 pub mod highlight;
 pub mod keymap;
 pub mod keymaps;
+pub mod mark;
 pub mod motion;
 mod motion_resolve;
 pub mod selection;
 pub mod undo;
+pub mod viewport;
+pub mod wrap;
 
 #[cfg(test)]
 mod buffer_tests;
