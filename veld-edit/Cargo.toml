@@ -1,0 +1,8 @@
+[package]
+name = "veld-edit"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+veld-core = { path = "../veld-core" }
