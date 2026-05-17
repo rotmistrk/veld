@@ -8,14 +8,18 @@ pub mod command;
 pub mod cursor;
 pub mod document;
 pub mod editor;
+mod editor_impl;
 pub mod editor_ops;
 pub mod highlight;
 pub mod keymap;
 pub mod motion;
+mod motion_resolve;
 pub mod selection;
 pub mod undo;
 
 #[cfg(test)]
 mod buffer_tests;
+#[cfg(test)]
+mod editor_tests;
 #[cfg(test)]
 mod undo_tests;
