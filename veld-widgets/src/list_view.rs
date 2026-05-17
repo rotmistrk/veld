@@ -5,6 +5,8 @@ use veld_core::layout::{SizeHint, Stretch};
 use veld_core::leaf::LeafContent;
 use veld_core::style::StyleId;
 
+use crate::inline_editable::InlineEditable;
+use crate::input_line::InputLine;
 use crate::list_items::ListItems;
 
 /// Scrollable list with single selection and keyboard navigation.
@@ -13,6 +15,8 @@ pub struct ListView {
     selected: usize,
     scroll_offset: usize,
     height: u16,
+    editor: Option<InputLine>,
+    editing_index: Option<usize>,
 }
 
 impl ListView {
@@ -22,6 +26,8 @@ impl ListView {
             selected: 0,
             scroll_offset: 0,
             height: 1,
+            editor: None,
+            editing_index: None,
         }
     }
 
@@ -66,6 +72,33 @@ impl ListView {
     }
 
     fn handle_key(&mut self, key: &KeyEvent) -> HandleResult {
+        if self.editor.is_some() {
+            return self.handle_edit_key(key);
+        }
+        self.handle_nav_key(key)
+    }
+
+    fn handle_edit_key(&mut self, key: &KeyEvent) -> HandleResult {
+        match key.code() {
+            KeyCode::Enter => {
+                self.commit_edit();
+                HandleResult::Consumed
+            }
+            KeyCode::Esc => {
+                self.cancel_edit();
+                HandleResult::Consumed
+            }
+            _ => {
+                if let Some(ed) = &mut self.editor {
+                    ed.handle_key(key)
+                } else {
+                    HandleResult::Ignored
+                }
+            }
+        }
+    }
+
+    fn handle_nav_key(&mut self, key: &KeyEvent) -> HandleResult {
         let len = self.items.len();
         if len == 0 {
             return HandleResult::Ignored;
@@ -90,10 +123,48 @@ impl ListView {
             KeyCode::PageDown => {
                 self.selected = (self.selected + h).min(len - 1);
             }
+            KeyCode::Enter | KeyCode::F(2) => {
+                self.begin_edit(self.selected);
+                return HandleResult::Consumed;
+            }
             _ => return HandleResult::Ignored,
         }
         self.ensure_visible();
         HandleResult::Consumed
+    }
+}
+
+impl InlineEditable for ListView {
+    fn begin_edit(&mut self, index: usize) {
+        if index >= self.items.len() {
+            return;
+        }
+        let text = self.items.render_item(index);
+        self.editor = Some(InputLine::with_text(&text));
+        self.editing_index = Some(index);
+    }
+
+    fn commit_edit(&mut self) {
+        if let (Some(ed), Some(idx)) = (self.editor.take(), self.editing_index.take()) {
+            self.items.set_item(idx, ed.text().to_string());
+        }
+    }
+
+    fn cancel_edit(&mut self) {
+        self.editor = None;
+        self.editing_index = None;
+    }
+
+    fn is_editing(&self) -> bool {
+        self.editor.is_some()
+    }
+
+    fn edit_value(&self) -> Option<&str> {
+        self.editor.as_ref().map(|e| e.text())
+    }
+
+    fn editing_index(&self) -> Option<usize> {
+        self.editing_index
     }
 }
 
@@ -106,13 +177,21 @@ impl LeafContent for ListView {
             if item_idx >= self.items.len() {
                 break;
             }
-            if item_idx == self.selected {
+            let is_editing_row = self.editing_index == Some(item_idx);
+            if is_editing_row {
                 buf.set_style(StyleId::SELECTION);
+                if let Some(ed) = &self.editor {
+                    buf.print(Point::new(0, i as u16), ed.text());
+                }
+            } else if item_idx == self.selected {
+                buf.set_style(StyleId::SELECTION);
+                let text = self.items.render_item(item_idx);
+                buf.print(Point::new(0, i as u16), &text);
             } else {
                 buf.set_style(StyleId::DEFAULT);
+                let text = self.items.render_item(item_idx);
+                buf.print(Point::new(0, i as u16), &text);
             }
-            let text = self.items.render_item(item_idx);
-            buf.print(Point::new(0, i as u16), &text);
         }
     }
 

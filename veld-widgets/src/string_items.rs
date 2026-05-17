@@ -27,4 +27,13 @@ impl ListItems for StringItems {
     fn render_item(&self, index: usize) -> String {
         self.items[index].clone()
     }
+
+    fn set_item(&mut self, index: usize, value: String) -> bool {
+        if index < self.items.len() {
+            self.items[index] = value;
+            true
+        } else {
+            false
+        }
+    }
 }

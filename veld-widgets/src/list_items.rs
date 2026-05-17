@@ -8,4 +8,9 @@ pub trait ListItems: Send {
 
     /// Render item at index into a single line string.
     fn render_item(&self, index: usize) -> String;
+
+    /// Update item at index. Returns false if not supported (read-only).
+    fn set_item(&mut self, _index: usize, _value: String) -> bool {
+        false
+    }
 }
