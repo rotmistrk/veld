@@ -118,29 +118,58 @@ Both apps need this: kairn for LSP/build diagnostics, duir for validation/sync e
 
 ## Implementation Phases
 
-### Phase 1: Editor + Diagnostics (current)
+### Phase 1a: Editor Core (current)
 1. ✅ veld-edit scaffold (traits, TextBuffer, UndoLog)
-2. veld-edit: implement Editor (EditorOps impl)
-3. veld-edit: VimKeymap (normal/insert/visual/ex)
-4. veld-edit: StandardKeymap (shift-select, Ctrl shortcuts)
-5. veld-edit: ReadOnlyKeymap (less-like navigation)
-6. veld-vfs: trait + LocalVfs
-7. MessageList widget
-8. DiagnosticBar widget
+2. ✅ Editor + EditorOps implementation
+3. ✅ VimKeymap (normal/insert/visual)
+4. ✅ StandardKeymap (IDE shortcuts)
+5. ✅ ReadOnlyKeymap (less-like)
+6. ✅ Highlighter trait (viewport-based, caching contract)
+7. ✅ Scaffold: WrapLayout, Viewport, Decoration, Fold, Mark, DiffModel, EditorApi
+8. Implement WrapLayout (CharWrap, WordWrap) — critical for cursor correctness
+9. Implement Viewport (scroll, ensure_visible with wrap awareness)
+10. Implement Decoration store on Editor (add/remove/query by range)
+11. Implement ChangeEvent emission + document version
+12. Implement Marks (shift on edit)
+13. Implement word_at_cursor, range edit API
+
+### Phase 1b: EditorView (rendering widget)
+14. EditorView (LeafContent) — buffer + cursor + selection rendering
+15. Gutter (line numbers, configurable columns)
+16. Wrap-aware rendering (physical rows from WrapLayout)
+17. Decoration rendering (highlights, underlines, bracket match)
+18. Indent guides, ruler, invisible chars, current line highlight
+19. Scroll indicators in scrollbar
+
+### Phase 1c: Diff + Split
+20. DiffModel implementation (compute hunks, accept/reject)
+21. DiffView (unified + side-by-side rendering)
+22. FoldRegion integration (collapsed unchanged in diff)
+23. SplitContainer (h/v split GroupChrome)
+24. SharedBuffer (multi-view into same buffer)
+25. Position sync (diff ↔ normal view)
+
+### Phase 1d: Diagnostics + MCP API
+26. MessageList widget
+27. DiagnosticBar widget
+28. EditorApi implementation (programmatic access)
+29. Breakpoint model + gutter rendering
+30. Debug current line decoration
 
 ### Phase 2: Terminal + Navigation
-9. veld-term: VTE parser + cell grid
-10. veld-term: PTY spawn/management
-11. FuzzySelect widget
-12. FileTree widget (veld-vfs backed)
-13. mcp-core: extract from kairn/duir
+31. veld-vfs: LocalVfs implementation
+32. veld-term: VTE parser + cell grid
+33. veld-term: PTY spawn/management
+34. FuzzySelect widget
+35. FileTree widget (veld-vfs backed)
+36. mcp-core: extract from kairn/duir
 
 ### Phase 3: Advanced Widgets + Port
-14. StructuralEditor
-15. CsvView
-16. Port duir-tui to veld
-17. Port kairn to veld
-18. rusticle-tk port to veld
+37. StructuralEditor (JSON/YAML/TOML tree editor)
+38. CsvView (tabular CSV view+edit)
+39. Port duir-tui to veld
+40. Port kairn to veld
+41. rusticle-tk port to veld
 
 ## App-Specific Components (NOT in veld)
 
