@@ -6,6 +6,25 @@
 //! - Surgical invalidation: edit at line N discards state from N forward
 //! - Synchronous: terminal viewports are small (~40 lines), no async needed
 //! - Overlay model: syntax is base layer; search/brackets/selection overlay on top
+//!
+//! ## Why invalidation cascades forward
+//!
+//! Parse state is cumulative — each line's highlighting depends on the state
+//! *entering* that line (output of the previous line). A multiline string,
+//! block comment, or heredoc opened on line N changes the parse state for
+//! every line below it. Therefore:
+//!
+//! - Editing line N potentially invalidates ALL lines N+1..EOF
+//! - `invalidate_from(N)` discards cached parse states from N forward
+//! - `highlight_range` re-parses from the nearest valid checkpoint before N
+//! - Lines below the edit get correct state because they're re-parsed
+//!
+//! Performance is acceptable because:
+//! - Only the visible viewport is highlighted (not the full file)
+//! - Checkpoints every ~50 lines limit re-parsing to at most ~50 lines
+//!   to reach the viewport start
+//! - Future optimization: stop re-parsing once new state converges with
+//!   old cached state (makes mid-file edits O(changed-region))
 
 use crate::buffer::TextBuffer;
 use veld_core::style::StyleId;
