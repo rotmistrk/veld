@@ -1,23 +1,27 @@
 //! InputLine — a single-line text editor LeafContent.
 
-use veld_core::drawable::Drawable;
-use veld_core::event::{Event, HandleResult, KeyCode, KeyEvent, ViewOptions};
-use veld_core::geometry::{Point, Size};
-use veld_core::layout::{SizeHint, Stretch};
-use veld_core::leaf::LeafContent;
-use veld_core::style::StyleId;
+mod leaf;
+mod nav;
+mod select;
 
+use veld_core::event::{HandleResult, KeyCode, KeyEvent};
+
+use crate::history::History;
+use crate::navigable::Navigable;
 use crate::selectable::Selectable;
 use crate::text_nav::{next_char_boundary, next_word_boundary, prev_char_boundary, prev_word_boundary};
 
 /// Single-line text input widget.
 pub struct InputLine {
-    text: String,
-    cursor: usize,
-    scroll_offset: usize,
-    echo_char: Option<char>,
-    selection_anchor: Option<usize>,
-    clipboard: String,
+    pub(super) text: String,
+    pub(super) cursor: usize,
+    pub(super) scroll_offset: usize,
+    pub(super) echo_char: Option<char>,
+    pub(super) selection_anchor: Option<usize>,
+    pub(super) clipboard: String,
+    pub(super) history: Option<Box<dyn History>>,
+    pub(super) history_index: Option<usize>,
+    pub(super) stashed_text: String,
 }
 
 impl InputLine {
@@ -33,12 +37,34 @@ impl InputLine {
             echo_char: None,
             selection_anchor: None,
             clipboard: String::new(),
+            history: None,
+            history_index: None,
+            stashed_text: String::new(),
         }
     }
 
     pub fn with_echo_char(mut self, ch: char) -> Self {
         self.echo_char = Some(ch);
         self
+    }
+
+    /// Attach a history backend. Enables up/down navigation.
+    pub fn with_history(mut self, history: Box<dyn History>) -> Self {
+        self.history = Some(history);
+        self
+    }
+
+    /// Access history (if attached).
+    pub fn history(&self) -> Option<&dyn History> {
+        self.history.as_deref()
+    }
+
+    /// Mutable access to history (if attached).
+    pub fn history_mut(&mut self) -> Option<&mut (dyn History + '_)> {
+        match &mut self.history {
+            Some(h) => Some(h.as_mut()),
+            None => None,
+        }
     }
 
     pub fn text(&self) -> &str {
@@ -59,11 +85,11 @@ impl InputLine {
         self.selection_anchor = None;
     }
 
-    fn sel_range(&self) -> Option<(usize, usize)> {
+    pub(super) fn sel_range(&self) -> Option<(usize, usize)> {
         self.selection_anchor.map(|a| (a.min(self.cursor), a.max(self.cursor)))
     }
 
-    fn move_to(&mut self, pos: usize, extend: bool) {
+    pub(super) fn move_to(&mut self, pos: usize, extend: bool) {
         if extend && self.selection_anchor.is_none() {
             self.selection_anchor = Some(self.cursor);
         } else if !extend {
@@ -72,7 +98,7 @@ impl InputLine {
         self.cursor = pos;
     }
 
-    fn ensure_cursor_visible(&mut self, width: usize) {
+    pub(super) fn ensure_cursor_visible(&mut self, width: usize) {
         if width == 0 {
             return;
         }
@@ -88,11 +114,11 @@ impl InputLine {
         }
     }
 
-    fn visible_text(&self, width: usize) -> String {
+    pub(super) fn visible_text(&self, width: usize) -> String {
         self.text[self.scroll_offset..].chars().take(width).collect()
     }
 
-    fn handle_key(&mut self, key: &KeyEvent) -> HandleResult {
+    pub(super) fn handle_key(&mut self, key: &KeyEvent) -> HandleResult {
         let code = key.code();
         let mods = key.modifiers();
         let shift = mods.shift();
@@ -101,6 +127,26 @@ impl InputLine {
         }
         if mods.alt() {
             return HandleResult::Ignored;
+        }
+        match code {
+            KeyCode::Up if self.history.is_some() => {
+                self.navigate_up();
+                return HandleResult::Consumed;
+            }
+            KeyCode::Down if self.history.is_some() => {
+                self.navigate_down();
+                return HandleResult::Consumed;
+            }
+            KeyCode::Esc if self.is_navigating() => {
+                self.cancel_navigation();
+                return HandleResult::Consumed;
+            }
+            KeyCode::Enter if self.is_navigating() => {
+                self.history_index = None;
+                self.stashed_text.clear();
+                return HandleResult::Consumed;
+            }
+            _ => {}
         }
         match code {
             KeyCode::Char(c) => {
@@ -164,105 +210,5 @@ impl InputLine {
 impl Default for InputLine {
     fn default() -> Self {
         Self::new()
-    }
-}
-
-impl Selectable for InputLine {
-    fn selection(&self) -> Option<(usize, usize)> {
-        self.sel_range()
-    }
-
-    fn select_range(&mut self, start: usize, end: usize) {
-        self.selection_anchor = Some(start.min(self.text.len()));
-        self.cursor = end.min(self.text.len());
-    }
-
-    fn clear_selection(&mut self) {
-        self.selection_anchor = None;
-    }
-
-    fn selected_text(&self) -> &str {
-        match self.sel_range() {
-            Some((s, e)) => &self.text[s..e],
-            None => "",
-        }
-    }
-
-    fn delete_selection(&mut self) {
-        if let Some((s, e)) = self.sel_range() {
-            self.text.drain(s..e);
-            self.cursor = s;
-            self.selection_anchor = None;
-        }
-    }
-
-    fn cut(&mut self) -> String {
-        let t = self.selected_text().to_string();
-        self.delete_selection();
-        t
-    }
-
-    fn copy(&self) -> String {
-        self.selected_text().to_string()
-    }
-
-    fn paste(&mut self, text: &str) {
-        self.delete_selection();
-        self.text.insert_str(self.cursor, text);
-        self.cursor += text.len();
-    }
-
-    fn select_all(&mut self) {
-        self.selection_anchor = Some(0);
-        self.cursor = self.text.len();
-    }
-}
-
-impl LeafContent for InputLine {
-    fn draw(&mut self, buf: &mut dyn Drawable, size: Size, _focused: bool) {
-        let w = size.w() as usize;
-        self.ensure_cursor_visible(w);
-        if let Some(echo) = self.echo_char {
-            let count = self.text[self.scroll_offset..].chars().take(w).count();
-            buf.print(Point::new(0, 0), &echo.to_string().repeat(count));
-            return;
-        }
-        let visible = self.visible_text(w);
-        if let Some((ss, se)) = self.sel_range() {
-            let vs = self.scroll_offset;
-            let hs = ss.max(vs).saturating_sub(vs);
-            let he = se.min(vs + visible.len()).saturating_sub(vs);
-            if hs < he && hs < visible.len() {
-                buf.set_style(StyleId::DEFAULT);
-                buf.print(Point::new(0, 0), &visible[..hs]);
-                buf.set_style(StyleId::SELECTION);
-                buf.print(Point::new(hs as u16, 0), &visible[hs..he]);
-                buf.set_style(StyleId::DEFAULT);
-                buf.print(Point::new(he as u16, 0), &visible[he..]);
-                return;
-            }
-        }
-        buf.print(Point::new(0, 0), &visible);
-    }
-
-    fn handle_event(&mut self, event: &Event) -> HandleResult {
-        match event {
-            Event::Key(key) => self.handle_key(key),
-            _ => HandleResult::Ignored,
-        }
-    }
-
-    fn size_hint(&self) -> SizeHint {
-        let w = self.text.chars().count().max(20) as u16;
-        SizeHint::new(
-            Size::new(1, 1),
-            Size::new(w, 1),
-            Some(Size::new(u16::MAX, 1)),
-            Stretch::new(1, 0),
-        )
-    }
-
-    fn options(&self) -> ViewOptions {
-        ViewOptions::focusable()
     }
 }
