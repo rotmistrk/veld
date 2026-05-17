@@ -1,5 +1,6 @@
 //! Veld widgets — concrete LeafContent and GroupChrome implementations.
 
+mod columnar;
 mod completable;
 mod completer;
 mod completion;
@@ -13,14 +14,19 @@ mod list_view;
 mod memory_history;
 mod navigable;
 mod selectable;
+mod simple_table;
 mod simple_tree;
+mod sort_dir;
 mod static_text;
 mod string_items;
+mod table_items;
+mod table_view;
 mod text_nav;
 mod tree_item_source;
 mod tree_node;
 mod tree_view;
 
+pub use columnar::Columnar;
 pub use completable::Completable;
 pub use completer::Completer;
 pub use completion::Completion;
@@ -34,9 +40,13 @@ pub use list_view::ListView;
 pub use memory_history::MemoryHistory;
 pub use navigable::Navigable;
 pub use selectable::Selectable;
+pub use simple_table::SimpleTable;
 pub use simple_tree::SimpleTree;
+pub use sort_dir::SortDir;
 pub use static_text::StaticText;
 pub use string_items::StringItems;
+pub use table_items::TableItems;
+pub use table_view::TableView;
 pub use tree_item_source::TreeItemSource;
 pub use tree_node::TreeNode;
 pub use tree_view::TreeView;
