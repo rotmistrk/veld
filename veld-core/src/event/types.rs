@@ -21,5 +21,6 @@ pub enum Event {
     Resume,
     FocusIn,
     FocusOut,
+    Paste(String),
     DisplayChanged,
 }

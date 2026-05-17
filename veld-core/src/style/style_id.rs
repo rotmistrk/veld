@@ -10,4 +10,10 @@ impl StyleId {
     pub const SCROLLBAR: Self = Self(4);
     pub const SCROLLBAR_THUMB: Self = Self(5);
     pub const CURSOR: Self = Self(6);
+    pub const CURRENT_LINE: Self = Self(7);
+    pub const INDENT_GUIDE: Self = Self(8);
+    pub const RULER: Self = Self(9);
+    pub const INVISIBLE: Self = Self(10);
+    pub const LINE_NUMBER: Self = Self(11);
+    pub const LINE_NUMBER_ACTIVE: Self = Self(12);
 }

@@ -1,8 +1,11 @@
 //! EditorView — LeafContent that renders an editor buffer with cursor,
 //! selection, gutter, decorations, and wrap support.
 
+mod config;
 mod draw;
 mod events;
+
+pub use config::EditorViewConfig;
 
 use veld_edit::command::CommandRegistry;
 use veld_edit::editor::Editor;
@@ -20,7 +23,7 @@ pub struct EditorView {
     wrap_layout: Box<dyn WrapLayout>,
     highlighter: Option<Box<dyn Highlighter>>,
     gutter_width: u16,
-    show_line_numbers: bool,
+    config: EditorViewConfig,
     command_line_active: bool,
     command_line_input: String,
     command_line_prompt: String,
@@ -37,7 +40,7 @@ impl EditorView {
             wrap_layout: Box::new(NoWrapLayout::new(line_count)),
             highlighter: None,
             gutter_width: 0,
-            show_line_numbers: false,
+            config: EditorViewConfig::default(),
             command_line_active: false,
             command_line_input: String::new(),
             command_line_prompt: String::new(),
@@ -50,13 +53,22 @@ impl EditorView {
     }
 
     pub fn with_line_numbers(mut self, show: bool) -> Self {
-        self.show_line_numbers = show;
+        self.config = self.config.with_line_numbers(show);
         self
     }
 
     pub fn with_wrap(mut self, wrap: Box<dyn WrapLayout>) -> Self {
         self.wrap_layout = wrap;
         self
+    }
+
+    pub fn with_config(mut self, config: EditorViewConfig) -> Self {
+        self.config = config;
+        self
+    }
+
+    pub fn config(&self) -> &EditorViewConfig {
+        &self.config
     }
 
     pub fn editor(&self) -> &Editor {
@@ -80,7 +92,7 @@ impl EditorView {
     }
 
     fn compute_gutter_width(&self) -> u16 {
-        if !self.show_line_numbers {
+        if !self.config.show_line_numbers() {
             return 0;
         }
         let lc = self.editor.buffer().line_count();
@@ -89,7 +101,6 @@ impl EditorView {
         } else {
             digit_count(lc)
         };
-        // digits + 1 space + 1 separator char + 1 space
         digits + 3
     }
 }

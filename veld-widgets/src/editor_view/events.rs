@@ -5,9 +5,13 @@ use veld_core::event::{Event, HandleResult, KeyCode, ViewOptions};
 use veld_core::geometry::Size;
 use veld_core::layout::SizeHint;
 use veld_core::leaf::LeafContent;
+use veld_edit::editor_ops::EditorOps;
 use veld_edit::keymap::KeyResult;
 
 use super::EditorView;
+
+/// Default max paste size (1 MB).
+const MAX_PASTE_SIZE: usize = 1_048_576;
 
 impl LeafContent for EditorView {
     fn draw(&mut self, buf: &mut dyn Drawable, size: Size, focused: bool) {
@@ -34,6 +38,11 @@ impl LeafContent for EditorView {
             }
             Event::Resize(w, h) => {
                 self.viewport.set_size(*w, *h);
+                HandleResult::Consumed
+            }
+            Event::Paste(text) => {
+                let truncated: String = text.chars().take(MAX_PASTE_SIZE).collect();
+                self.editor.insert_text(&truncated);
                 HandleResult::Consumed
             }
             _ => HandleResult::Ignored,

@@ -47,6 +47,30 @@ impl ColorMode {
             StyleId::CURSOR,
             ResolvedStyle::new(Color::Ansi(0), Color::Ansi(7), Attrs::default()),
         );
+        p.set(
+            StyleId::CURRENT_LINE,
+            ResolvedStyle::new(Color::Ansi(7), Color::Ansi(0), Attrs::default()),
+        );
+        p.set(
+            StyleId::INDENT_GUIDE,
+            ResolvedStyle::new(Color::Ansi(8), Color::Ansi(0), Attrs::default()),
+        );
+        p.set(
+            StyleId::RULER,
+            ResolvedStyle::new(Color::Ansi(8), Color::Ansi(0), Attrs::default()),
+        );
+        p.set(
+            StyleId::INVISIBLE,
+            ResolvedStyle::new(Color::Ansi(8), Color::Ansi(0), Attrs::default()),
+        );
+        p.set(
+            StyleId::LINE_NUMBER,
+            ResolvedStyle::new(Color::Ansi(8), Color::Ansi(0), Attrs::default()),
+        );
+        p.set(
+            StyleId::LINE_NUMBER_ACTIVE,
+            ResolvedStyle::new(Color::Ansi(15), Color::Ansi(0), Attrs::default()),
+        );
     }
 
     fn fill_light(p: &mut Palette) {
@@ -77,6 +101,30 @@ impl ColorMode {
         p.set(
             StyleId::CURSOR,
             ResolvedStyle::new(Color::Ansi(15), Color::Ansi(0), Attrs::default()),
+        );
+        p.set(
+            StyleId::CURRENT_LINE,
+            ResolvedStyle::new(Color::Ansi(0), Color::Ansi(15), Attrs::default()),
+        );
+        p.set(
+            StyleId::INDENT_GUIDE,
+            ResolvedStyle::new(Color::Ansi(7), Color::Ansi(15), Attrs::default()),
+        );
+        p.set(
+            StyleId::RULER,
+            ResolvedStyle::new(Color::Ansi(7), Color::Ansi(15), Attrs::default()),
+        );
+        p.set(
+            StyleId::INVISIBLE,
+            ResolvedStyle::new(Color::Ansi(7), Color::Ansi(15), Attrs::default()),
+        );
+        p.set(
+            StyleId::LINE_NUMBER,
+            ResolvedStyle::new(Color::Ansi(7), Color::Ansi(15), Attrs::default()),
+        );
+        p.set(
+            StyleId::LINE_NUMBER_ACTIVE,
+            ResolvedStyle::new(Color::Ansi(0), Color::Ansi(15), Attrs::default()),
         );
     }
 }

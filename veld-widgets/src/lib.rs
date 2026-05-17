@@ -41,7 +41,7 @@ pub use command_palette::CommandPalette;
 pub use completable::Completable;
 pub use completer::Completer;
 pub use completion::Completion;
-pub use editor_view::EditorView;
+pub use editor_view::{EditorView, EditorViewConfig};
 pub use expandable::Expandable;
 pub use filterable::Filterable;
 pub use history::History;

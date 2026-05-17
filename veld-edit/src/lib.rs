@@ -5,6 +5,7 @@
 
 pub mod buffer;
 pub mod change_event;
+pub mod clipboard;
 pub mod command;
 pub mod cursor;
 pub mod decoration;
