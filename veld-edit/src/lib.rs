@@ -12,6 +12,7 @@ mod editor_impl;
 pub mod editor_ops;
 pub mod highlight;
 pub mod keymap;
+pub mod keymaps;
 pub mod motion;
 mod motion_resolve;
 pub mod selection;
