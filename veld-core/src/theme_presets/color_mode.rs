@@ -43,6 +43,10 @@ impl ColorMode {
             StyleId::SCROLLBAR_THUMB,
             ResolvedStyle::new(Color::Ansi(7), Color::Ansi(0), Attrs::default()),
         );
+        p.set(
+            StyleId::CURSOR,
+            ResolvedStyle::new(Color::Ansi(0), Color::Ansi(7), Attrs::default()),
+        );
     }
 
     fn fill_light(p: &mut Palette) {
@@ -69,6 +73,10 @@ impl ColorMode {
         p.set(
             StyleId::SCROLLBAR_THUMB,
             ResolvedStyle::new(Color::Ansi(8), Color::Ansi(15), Attrs::default()),
+        );
+        p.set(
+            StyleId::CURSOR,
+            ResolvedStyle::new(Color::Ansi(15), Color::Ansi(0), Attrs::default()),
         );
     }
 }

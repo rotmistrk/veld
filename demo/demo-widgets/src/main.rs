@@ -200,6 +200,11 @@ fn run() -> io::Result<()> {
                     } else {
                         focused = (focused + 1) % WIDGET_COUNT;
                     }
+                    // Select all in InputLine when it gains focus
+                    if focused == 0 {
+                        let sel_all = Event::Key(KeyEvent::new(KeyCode::Char('a'), KeyMod::new(true, false, false)));
+                        let _ = widgets[0].handle_event(&sel_all);
+                    }
                 } else if let Some(ev) = convert_key(&k) {
                     let _ = widgets[focused].handle_event(&ev);
                 }

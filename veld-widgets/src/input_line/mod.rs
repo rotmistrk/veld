@@ -139,6 +139,14 @@ impl InputLine {
         self.text[self.scroll_offset..].chars().take(width).collect()
     }
 
+    /// Select all text (for focus-gained behavior).
+    pub fn select_all_text(&mut self) {
+        if !self.text.is_empty() {
+            self.selection_anchor = Some(0);
+            self.cursor = self.text.len();
+        }
+    }
+
     pub(super) fn handle_key(&mut self, key: &KeyEvent) -> HandleResult {
         let code = key.code();
         let mods = key.modifiers();

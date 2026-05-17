@@ -9,4 +9,5 @@ impl StyleId {
     pub const SELECTION: Self = Self(3);
     pub const SCROLLBAR: Self = Self(4);
     pub const SCROLLBAR_THUMB: Self = Self(5);
+    pub const CURSOR: Self = Self(6);
 }

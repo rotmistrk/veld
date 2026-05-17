@@ -7,13 +7,27 @@ use veld_core::style::StyleId;
 
 use super::InputLine;
 
+fn draw_cursor(input: &InputLine, buf: &mut dyn Drawable, width: usize) {
+    let cursor_col = input.text[input.scroll_offset..input.cursor].chars().count();
+    if cursor_col < width {
+        buf.set_style(StyleId::CURSOR);
+        let ch = input.text[input.cursor..].chars().next().unwrap_or(' ');
+        let display_ch = input.echo_char.unwrap_or(ch);
+        buf.put_char(Point::new(cursor_col as u16, 0), display_ch);
+        buf.set_style(StyleId::DEFAULT);
+    }
+}
+
 impl LeafContent for InputLine {
-    fn draw(&mut self, buf: &mut dyn Drawable, size: Size, _focused: bool) {
+    fn draw(&mut self, buf: &mut dyn Drawable, size: Size, focused: bool) {
         let w = size.w() as usize;
         self.ensure_cursor_visible(w);
         if let Some(echo) = self.echo_char {
             let count = self.text[self.scroll_offset..].chars().take(w).count();
             buf.print(Point::new(0, 0), &echo.to_string().repeat(count));
+            if focused {
+                draw_cursor(self, buf, w);
+            }
             return;
         }
         let visible = self.visible_text(w);
@@ -32,6 +46,9 @@ impl LeafContent for InputLine {
             }
         }
         buf.print(Point::new(0, 0), &visible);
+        if focused {
+            draw_cursor(self, buf, w);
+        }
     }
 
     fn handle_event(&mut self, event: &Event) -> HandleResult {
