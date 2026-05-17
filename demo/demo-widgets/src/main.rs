@@ -1,57 +1,25 @@
 //! Demo: All veld widgets in a single interactive screen.
 
-mod render;
-
 use std::io;
 use std::sync::Arc;
+use std::time::Duration;
 
-use crossterm::event::{self, Event as CtEvent, KeyCode as CtKey, KeyModifiers};
-use crossterm::terminal::{self, EnterAlternateScreen, LeaveAlternateScreen};
-use crossterm::{cursor, execute};
-
+use veld_core::backend::Backend;
 use veld_core::buffer::Buffer;
 use veld_core::compositable::Compositable;
 use veld_core::drawable::{Drawable, ViewBuffer};
 use veld_core::event::{Event, KeyCode, KeyEvent, KeyMod};
 use veld_core::geometry::{Point, Size};
 use veld_core::leaf::LeafContent;
+use veld_core::style::{GlyphId, StyleId};
 use veld_core::theme::BasicTheme;
+use veld_render::CrosstermBackend;
 
 use veld_widgets::{
     InputLine, ListView, SimpleTable, SimpleTree, StaticText, StringItems, TabBar, TableView, TreeNode, TreeView,
 };
 
-use render::{draw_border, flush_buffer};
-
 const WIDGET_COUNT: usize = 6;
-
-fn convert_key(ct: &crossterm::event::KeyEvent) -> Option<Event> {
-    let code = match ct.code {
-        CtKey::Char(c) => KeyCode::Char(c),
-        CtKey::Enter => KeyCode::Enter,
-        CtKey::Esc => KeyCode::Esc,
-        CtKey::Backspace => KeyCode::Backspace,
-        CtKey::Delete => KeyCode::Delete,
-        CtKey::Tab => KeyCode::Tab,
-        CtKey::BackTab => KeyCode::BackTab,
-        CtKey::Up => KeyCode::Up,
-        CtKey::Down => KeyCode::Down,
-        CtKey::Left => KeyCode::Left,
-        CtKey::Right => KeyCode::Right,
-        CtKey::Home => KeyCode::Home,
-        CtKey::End => KeyCode::End,
-        CtKey::PageUp => KeyCode::PageUp,
-        CtKey::PageDown => KeyCode::PageDown,
-        CtKey::F(n) => KeyCode::F(n),
-        _ => return None,
-    };
-    let mods = KeyMod::new(
-        ct.modifiers.contains(KeyModifiers::CONTROL),
-        ct.modifiers.contains(KeyModifiers::ALT),
-        ct.modifiers.contains(KeyModifiers::SHIFT),
-    );
-    Some(Event::Key(KeyEvent::new(code, mods)))
-}
 
 struct Panel {
     title: &'static str,
@@ -105,6 +73,29 @@ const PANELS: [Panel; WIDGET_COUNT] = [
         h: 8,
     },
 ];
+
+fn draw_border(buf: &mut Buffer, x: u16, y: u16, w: u16, h: u16, title: &str, focused: bool) {
+    let sid = if focused {
+        StyleId::BORDER_FOCUSED
+    } else {
+        StyleId::BORDER
+    };
+    buf.set_style(sid);
+    let glyph = GlyphId::BORDER_WINDOW;
+    buf.hline(y as i16, (x + 1) as i16, (x + w - 2) as i16, glyph);
+    buf.hline((y + h - 1) as i16, (x + 1) as i16, (x + w - 2) as i16, glyph);
+    buf.vline(x as i16, (y + 1) as i16, (y + h - 2) as i16, glyph);
+    buf.vline((x + w - 1) as i16, (y + 1) as i16, (y + h - 2) as i16, glyph);
+    buf.put_char(Point::new(x, y), '┌');
+    buf.put_char(Point::new(x + w - 1, y), '┐');
+    buf.put_char(Point::new(x, y + h - 1), '└');
+    buf.put_char(Point::new(x + w - 1, y + h - 1), '┘');
+    if !title.is_empty() {
+        let max_t = (w as usize).saturating_sub(4);
+        let display: String = title.chars().take(max_t).collect();
+        buf.print(Point::new(x + 1, y), &format!(" {display} "));
+    }
+}
 
 fn render_all(parent: &mut Buffer, theme: &Arc<BasicTheme>, widgets: &mut [Box<dyn LeafContent>], focused: usize) {
     parent.fill_rect(0, 0, parent.width(), parent.height(), ' ');
@@ -175,52 +166,58 @@ fn create_widgets() -> Vec<Box<dyn LeafContent>> {
     ]
 }
 
+fn select_all_input(widgets: &mut [Box<dyn LeafContent>]) {
+    let ev = Event::Key(KeyEvent::new(KeyCode::Char('a'), KeyMod::new(true, false, false)));
+    let _ = widgets[0].handle_event(&ev);
+}
+
 fn run() -> io::Result<()> {
-    let mut stdout = io::stdout();
-    terminal::enable_raw_mode()?;
-    execute!(stdout, EnterAlternateScreen, cursor::Hide)?;
+    let mut backend = CrosstermBackend::new()?;
+    backend.enter();
 
     let theme = Arc::new(BasicTheme::default());
-    let mut parent = Buffer::new(80, 22, theme.clone());
+    let info = backend.display_info();
+    let mut parent = Buffer::new(info.cells().w(), info.cells().h(), theme.clone());
     let mut widgets = create_widgets();
     let mut focused: usize = 0;
 
     render_all(&mut parent, &theme, &mut widgets, focused);
-    flush_buffer(&mut stdout, &parent)?;
+    backend.flush(&parent, theme.as_ref());
 
     loop {
-        let ct_ev = event::read()?;
-        match ct_ev {
-            CtEvent::Key(k) => {
-                if k.code == CtKey::Char('q') && k.modifiers == KeyModifiers::NONE && focused != 0 {
+        let Some(event) = backend.poll_event(Duration::from_millis(50)) else {
+            continue;
+        };
+        match &event {
+            Event::Key(k) => {
+                if k.code() == KeyCode::Char('q') && k.modifiers() == KeyMod::default() && focused != 0 {
                     break;
                 }
-                if k.code == CtKey::BackTab {
+                if k.code() == KeyCode::BackTab {
                     focused = (focused + WIDGET_COUNT - 1) % WIDGET_COUNT;
                     if focused == 0 {
-                        let sel_all = Event::Key(KeyEvent::new(KeyCode::Char('a'), KeyMod::new(true, false, false)));
-                        let _ = widgets[0].handle_event(&sel_all);
+                        select_all_input(&mut widgets);
                     }
-                } else if k.code == CtKey::Tab && !k.modifiers.contains(KeyModifiers::CONTROL) {
+                } else if k.code() == KeyCode::Tab && !k.modifiers().ctrl() {
                     focused = (focused + 1) % WIDGET_COUNT;
-                    // Select all in InputLine when it gains focus
                     if focused == 0 {
-                        let sel_all = Event::Key(KeyEvent::new(KeyCode::Char('a'), KeyMod::new(true, false, false)));
-                        let _ = widgets[0].handle_event(&sel_all);
+                        select_all_input(&mut widgets);
                     }
-                } else if let Some(ev) = convert_key(&k) {
-                    let _ = widgets[focused].handle_event(&ev);
+                } else {
+                    let _ = widgets[focused].handle_event(&event);
                 }
             }
-            CtEvent::Resize(_, _) => {}
+            Event::Resize(w, h) => {
+                parent = Buffer::new(*w, *h, theme.clone());
+                backend.invalidate();
+            }
             _ => continue,
         }
         render_all(&mut parent, &theme, &mut widgets, focused);
-        flush_buffer(&mut stdout, &parent)?;
+        backend.flush(&parent, theme.as_ref());
     }
 
-    execute!(stdout, cursor::Show, LeaveAlternateScreen)?;
-    terminal::disable_raw_mode()?;
+    backend.leave();
     Ok(())
 }
 

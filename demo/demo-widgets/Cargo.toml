@@ -10,5 +10,5 @@ path = "src/main.rs"
 
 [dependencies]
 veld-core = { path = "../../veld-core" }
+veld-render = { path = "../../veld-render" }
 veld-widgets = { path = "../../veld-widgets" }
-crossterm = "0.28"
