@@ -164,6 +164,7 @@ impl Drawable for Buffer {
             Glyph::Pair(l, _) => l,
             Glyph::Line(lc) => lc.h(),
             Glyph::Segment(_, _, full) => full,
+            Glyph::Seq(frames) => frames.first().copied().unwrap_or(' '),
         };
         self.put_char(pos, ch);
     }

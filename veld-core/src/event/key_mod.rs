@@ -1,5 +1,5 @@
 /// Keyboard modifier flags.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct KeyMod {
     ctrl: bool,
     alt: bool,

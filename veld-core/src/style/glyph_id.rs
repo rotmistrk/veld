@@ -26,6 +26,15 @@ impl GlyphId {
     pub const GUTTER_SEPARATOR: Self = Self(19);
     pub const WRAP_INDICATOR: Self = Self(20);
     pub const DROPDOWN_ARROW: Self = Self(21);
-    // 22–31 reserved for future framework use.
+    pub const SPINNER: Self = Self(22);
+    pub const DIAG_ERROR: Self = Self(23);
+    pub const DIAG_WARNING: Self = Self(24);
+    pub const DIAG_INFO: Self = Self(25);
+    pub const DIAG_HINT: Self = Self(26);
+    pub const GIT_ADDED: Self = Self(27);
+    pub const GIT_MODIFIED: Self = Self(28);
+    pub const GIT_DELETED: Self = Self(29);
+    pub const CORNER_TL: Self = Self(30);
+    pub const CORNER_BR: Self = Self(31);
     // App-defined IDs start at 32.
 }

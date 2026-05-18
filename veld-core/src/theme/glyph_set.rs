@@ -13,7 +13,7 @@ impl GlyphSet {
     }
 
     pub fn resolve(&self, id: GlyphId) -> Glyph {
-        self.entries.get(id.0 as usize).copied().unwrap_or_default()
+        self.entries.get(id.0 as usize).cloned().unwrap_or_default()
     }
 
     pub fn set(&mut self, id: GlyphId, glyph: Glyph) {

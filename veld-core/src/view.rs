@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 
+use crate::close_result::CloseResult;
 use crate::compositable::Compositable;
 use crate::event::{Event, HandleResult, ParentHandle, ViewId, ViewOptions};
 use crate::geometry::Size;
@@ -46,4 +47,18 @@ pub trait View: Send {
     fn attach(&mut self, parent: Arc<dyn ParentHandle>);
     /// Called when child is removed from a group.
     fn detach(&mut self);
+
+    // --- Metadata ---
+    /// Display title (for tab labels, window chrome).
+    fn title(&self) -> &str {
+        ""
+    }
+    /// Secondary title (e.g., file path, subtitle).
+    fn subtitle(&self) -> &str {
+        ""
+    }
+    /// Lifecycle hook: can this view be closed? Returns false to block close.
+    fn can_close(&self) -> CloseResult {
+        CloseResult::Close
+    }
 }

@@ -46,6 +46,16 @@ impl GlyphPreset {
         gs.set(GlyphId::GUTTER_SEPARATOR, Glyph::Char('|'));
         gs.set(GlyphId::WRAP_INDICATOR, Glyph::Char('\\'));
         gs.set(GlyphId::DROPDOWN_ARROW, Glyph::Char('v'));
+        gs.set(GlyphId::SPINNER, Glyph::Seq(vec!['|', '/', '-', '\\']));
+        gs.set(GlyphId::DIAG_ERROR, Glyph::Char('E'));
+        gs.set(GlyphId::DIAG_WARNING, Glyph::Char('W'));
+        gs.set(GlyphId::DIAG_INFO, Glyph::Char('I'));
+        gs.set(GlyphId::DIAG_HINT, Glyph::Char('H'));
+        gs.set(GlyphId::GIT_ADDED, Glyph::Char('+'));
+        gs.set(GlyphId::GIT_MODIFIED, Glyph::Char('~'));
+        gs.set(GlyphId::GIT_DELETED, Glyph::Char('-'));
+        gs.set(GlyphId::CORNER_TL, Glyph::Char('+'));
+        gs.set(GlyphId::CORNER_BR, Glyph::Char('+'));
     }
 
     fn fill_unicode(gs: &mut GlyphSet) {
@@ -71,6 +81,19 @@ impl GlyphPreset {
         gs.set(GlyphId::GUTTER_SEPARATOR, Glyph::Char('\u{2502}'));
         gs.set(GlyphId::WRAP_INDICATOR, Glyph::Char('\u{21b5}'));
         gs.set(GlyphId::DROPDOWN_ARROW, Glyph::Char('\u{25be}'));
+        gs.set(
+            GlyphId::SPINNER,
+            Glyph::Seq(vec!['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏']),
+        );
+        gs.set(GlyphId::DIAG_ERROR, Glyph::Char('\u{2716}')); // ✖
+        gs.set(GlyphId::DIAG_WARNING, Glyph::Char('\u{26a0}')); // ⚠
+        gs.set(GlyphId::DIAG_INFO, Glyph::Char('\u{2139}')); // ℹ
+        gs.set(GlyphId::DIAG_HINT, Glyph::Char('\u{2024}')); // ‣
+        gs.set(GlyphId::GIT_ADDED, Glyph::Char('\u{271a}')); // ✚
+        gs.set(GlyphId::GIT_MODIFIED, Glyph::Char('\u{25cf}')); // ●
+        gs.set(GlyphId::GIT_DELETED, Glyph::Char('\u{2716}')); // ✖
+        gs.set(GlyphId::CORNER_TL, Glyph::Char('\u{256d}')); // ╭
+        gs.set(GlyphId::CORNER_BR, Glyph::Char('\u{256f}')); // ╯
     }
 
     fn fill_nerd(gs: &mut GlyphSet) {

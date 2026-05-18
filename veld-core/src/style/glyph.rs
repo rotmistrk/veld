@@ -1,7 +1,7 @@
 use super::LineChars;
 
 /// What a GlyphId resolves to.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub enum Glyph {
     /// Single character (checkbox, arrow, ellipsis).
     Char(char),
@@ -11,6 +11,8 @@ pub enum Glyph {
     Line(LineChars),
     /// Progress bar segments: empty, partial, full.
     Segment(char, char, char),
+    /// Animated sequence (spinner). Index by tick % len.
+    Seq(Vec<char>),
 }
 
 impl Default for Glyph {

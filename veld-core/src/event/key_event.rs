@@ -1,7 +1,7 @@
 use super::{KeyCode, KeyMod};
 
 /// Key event.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct KeyEvent {
     code: KeyCode,
     modifiers: KeyMod,

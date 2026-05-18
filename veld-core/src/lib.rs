@@ -6,6 +6,7 @@
 pub mod backend;
 pub mod buffer;
 pub mod cell;
+pub mod close_result;
 pub mod compositable;
 pub mod drawable;
 pub mod event;
@@ -13,6 +14,9 @@ pub mod focus;
 pub mod geometry;
 pub mod group;
 pub mod group_chrome;
+pub mod key_lookup;
+pub mod key_seq;
+pub mod keymap;
 pub mod layout;
 pub mod leaf;
 pub(crate) mod line_connect;
