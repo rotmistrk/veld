@@ -13,6 +13,8 @@ pub mod event;
 pub mod event_sink;
 pub mod focus;
 pub mod geometry;
+pub mod glyph_tier;
+pub mod glyphs;
 pub mod group;
 pub mod group_chrome;
 pub mod key_lookup;
