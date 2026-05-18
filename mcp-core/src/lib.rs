@@ -1,16 +1,12 @@
-//! mcp-core — Model Context Protocol implementation.
+//! mcp-core — Model Context Protocol types and tool definitions.
 //!
-//! JSON-RPC 2.0 dispatch, tool registration, pluggable transport.
+//! Protocol types and tool registry only. Transport and dispatch are
+//! handled by the application's event loop (see veld-core Backend/Waker).
 
 pub mod editor_tools;
 pub mod jsonrpc;
 pub mod protocol;
-pub mod server;
-pub mod stdio_transport;
 pub mod tool;
-pub mod transport;
 
-#[cfg(test)]
-mod server_tests;
 #[cfg(test)]
 mod tests;

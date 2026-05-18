@@ -1,4 +1,4 @@
-//! MCP Tool — registerable tool interface.
+//! MCP Tool — tool interface and result types.
 
 use serde_json::Value;
 
@@ -49,11 +49,4 @@ pub trait Tool: Send + Sync {
     fn description(&self) -> &str;
     /// Execute the tool with given arguments.
     fn execute(&self, args: Value) -> ToolResult;
-}
-
-/// Registry of available tools.
-pub trait ToolRegistry: Send + Sync {
-    fn register(&mut self, tool: Box<dyn Tool>);
-    fn find(&self, name: &str) -> Option<&dyn Tool>;
-    fn list(&self) -> Vec<&dyn Tool>;
 }
