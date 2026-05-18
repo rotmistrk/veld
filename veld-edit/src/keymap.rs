@@ -6,6 +6,7 @@ use crate::command::{CmdResult, CommandRegistry, KeymapConfig};
 use crate::editor_ops::EditorOps;
 
 /// Result of a key press in the keymap.
+#[must_use]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum KeyResult {
     /// Key was consumed, editor state may have changed.

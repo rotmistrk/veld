@@ -1,29 +1,11 @@
 //! DiffPosition — maps cursor between diff view and normal editor view.
 
+use crate::cursor::Cursor;
 use crate::diff::{DiffLine, DiffModel};
-
-/// Position in the new (edited) file, derived from diff context.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct FilePosition {
-    line: usize,
-    col: usize,
-}
-
-impl FilePosition {
-    pub fn new(line: usize, col: usize) -> Self {
-        Self { line, col }
-    }
-    pub fn line(&self) -> usize {
-        self.line
-    }
-    pub fn col(&self) -> usize {
-        self.col
-    }
-}
 
 /// Map a diff display line index to a position in the new file.
 /// Returns None if the line is a removed line (doesn't exist in new file).
-pub fn diff_line_to_new_position(model: &DiffModel, hunk_idx: usize, line_in_hunk: usize) -> Option<FilePosition> {
+pub fn diff_line_to_new_position(model: &DiffModel, hunk_idx: usize, line_in_hunk: usize) -> Option<Cursor> {
     let hunk = model.hunks().get(hunk_idx)?;
     let lines = hunk.lines();
     if line_in_hunk >= lines.len() {
@@ -33,7 +15,7 @@ pub fn diff_line_to_new_position(model: &DiffModel, hunk_idx: usize, line_in_hun
     for (i, dl) in lines.iter().enumerate() {
         if i == line_in_hunk {
             return match dl {
-                DiffLine::Context(_) | DiffLine::Added(_) => Some(FilePosition::new(new_line, 0)),
+                DiffLine::Context(_) | DiffLine::Added(_) => Some(Cursor::new(new_line, 0)),
                 DiffLine::Removed(_) => None,
             };
         }
@@ -49,7 +31,7 @@ pub fn diff_line_to_new_position(model: &DiffModel, hunk_idx: usize, line_in_hun
 
 /// Map a diff display line index to a position in the old file.
 /// Returns None if the line is an added line (doesn't exist in old file).
-pub fn diff_line_to_old_position(model: &DiffModel, hunk_idx: usize, line_in_hunk: usize) -> Option<FilePosition> {
+pub fn diff_line_to_old_position(model: &DiffModel, hunk_idx: usize, line_in_hunk: usize) -> Option<Cursor> {
     let hunk = model.hunks().get(hunk_idx)?;
     let lines = hunk.lines();
     if line_in_hunk >= lines.len() {
@@ -59,7 +41,7 @@ pub fn diff_line_to_old_position(model: &DiffModel, hunk_idx: usize, line_in_hun
     for (i, dl) in lines.iter().enumerate() {
         if i == line_in_hunk {
             return match dl {
-                DiffLine::Context(_) | DiffLine::Removed(_) => Some(FilePosition::new(old_line, 0)),
+                DiffLine::Context(_) | DiffLine::Removed(_) => Some(Cursor::new(old_line, 0)),
                 DiffLine::Added(_) => None,
             };
         }

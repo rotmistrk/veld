@@ -7,7 +7,6 @@ use crate::diff_position::{diff_line_to_new_position, diff_line_to_old_position,
 fn context_line_maps_to_both() {
     let model = DiffModel::compute("a\nb\nc\n", "a\nX\nc\n", 1);
     let hunk = &model.hunks()[0];
-    // Find a context line
     let ctx_idx = hunk
         .lines()
         .iter()
@@ -24,7 +23,6 @@ fn context_line_maps_to_both() {
 fn removed_line_no_new_position() {
     let model = DiffModel::compute("a\nb\nc\n", "a\nc\n", 1);
     let hunk = &model.hunks()[0];
-    // Find the removed line index
     let removed_idx = hunk
         .lines()
         .iter()
@@ -52,7 +50,6 @@ fn added_line_no_old_position() {
 #[test]
 fn new_position_to_diff_roundtrip() {
     let model = DiffModel::compute("a\nb\nc\n", "a\nX\nc\n", 1);
-    // Find which diff line corresponds to new file line 1 (the "X")
     let result = new_position_to_diff_line(&model, 1);
     assert!(result.is_some(), "new line 1 should be in a hunk");
     let (hi, li) = result.unwrap();

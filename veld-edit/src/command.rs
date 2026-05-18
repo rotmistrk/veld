@@ -3,6 +3,7 @@
 use crate::editor_ops::EditorOps;
 
 /// Result of executing a command.
+#[must_use]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum CmdResult {
     Ok,

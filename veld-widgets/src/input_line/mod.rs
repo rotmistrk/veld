@@ -247,7 +247,6 @@ impl InputLine {
             _ => self.cursor,
         }
     }
-
     #[rustfmt::skip]
     fn handle_ctrl(&mut self, code: KeyCode, shift: bool) -> HandleResult {
         match code {
@@ -258,7 +257,10 @@ impl InputLine {
             KeyCode::Char('e') => self.move_to(self.text.len(), shift),
             KeyCode::Char('u') => { self.text.drain(..self.cursor); self.cursor = 0; self.selection_anchor = None; }
             KeyCode::Char('k') => { self.text.truncate(self.cursor); self.selection_anchor = None; }
-            KeyCode::Char('w') => { let b = prev_word_boundary(&self.text, self.cursor); self.text.drain(b..self.cursor); self.cursor = b; self.selection_anchor = None; }
+            KeyCode::Char('w') => {
+                let b = prev_word_boundary(&self.text, self.cursor);
+                self.text.drain(b..self.cursor); self.cursor = b; self.selection_anchor = None;
+            }
             KeyCode::Left => self.move_to(prev_word_boundary(&self.text, self.cursor), shift),
             KeyCode::Right => self.move_to(next_word_boundary(&self.text, self.cursor), shift),
             _ => return HandleResult::Ignored,
