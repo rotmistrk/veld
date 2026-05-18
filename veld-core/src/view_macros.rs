@@ -53,9 +53,6 @@ macro_rules! delegate_view_state {
                 self.$field.mark_dirty();
             }
         });
-        $crate::__dvs_maybe!(needs_redraw, [$($skip),*], {
-            fn needs_redraw(&self) -> bool { self.$field.is_dirty() }
-        });
         $crate::__dvs_maybe!(draw, [$($skip),*], {
             fn draw(&mut self) {}
         });
