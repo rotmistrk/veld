@@ -17,3 +17,7 @@ pub use crate::message::Message;
 pub use crate::msg_level::MsgLevel;
 pub use crate::style::{Attrs, Color, ResolvedStyle as Style, StyleId};
 pub use crate::view::View;
+pub use crate::view_state::ViewState;
+
+/// Command identifier (u16).
+pub type CommandId = u16;
