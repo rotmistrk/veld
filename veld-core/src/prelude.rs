@@ -10,7 +10,10 @@ pub use crate::event::{
     Event, HandleResult, KeyCode, KeyEvent, KeyMod, MouseAction, MouseButton, MouseEvent, ParentHandle, ViewId,
     ViewOptions,
 };
+pub use crate::event_sink::EventSink;
 pub use crate::geometry::{Point, Rect, Size};
 pub use crate::layout::SizeHint;
+pub use crate::message::Message;
+pub use crate::msg_level::MsgLevel;
 pub use crate::style::{Attrs, Color, ResolvedStyle as Style, StyleId};
 pub use crate::view::View;
