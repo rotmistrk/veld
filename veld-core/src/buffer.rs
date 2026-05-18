@@ -142,8 +142,8 @@ impl Drawable for Buffer {
                 break;
             }
             // cw is at most 2, fits in u8
-            #[allow(clippy::cast_possible_truncation)]
-            self.put_cell(cx, pos.y(), ch, style, cw as u8);
+            let cw8 = u8::try_from(cw).unwrap_or(2);
+            self.put_cell(cx, pos.y(), ch, style, cw8);
             col += cw as i16;
         }
     }
@@ -153,8 +153,8 @@ impl Drawable for Buffer {
             let style = self.current_style;
             let cw = unicode_display_width(ch);
             // cw is at most 2, fits in u8
-            #[allow(clippy::cast_possible_truncation)]
-            self.put_cell(pos.x(), pos.y(), ch, style, cw as u8);
+            let cw8 = u8::try_from(cw).unwrap_or(2);
+            self.put_cell(pos.x(), pos.y(), ch, style, cw8);
         }
     }
 
@@ -162,10 +162,8 @@ impl Drawable for Buffer {
         let style = self.current_style;
         let x0 = x.max(0).unsigned_abs();
         let y0 = y.max(0).unsigned_abs();
-        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-        let x1 = ((x as i32 + w as i32).min(self.width as i32)) as u16;
-        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-        let y1 = ((y as i32 + h as i32).min(self.height as i32)) as u16;
+        let x1 = u16::try_from((i32::from(x) + i32::from(w)).min(i32::from(self.width))).unwrap_or(0);
+        let y1 = u16::try_from((i32::from(y) + i32::from(h)).min(i32::from(self.height))).unwrap_or(0);
         for row in y0..y1 {
             for col in x0..x1 {
                 self.put_cell(col, row, ch, style, 1);
@@ -220,10 +218,9 @@ impl Drawable for Buffer {
     }
 }
 
-#[allow(clippy::cast_possible_truncation)]
 fn unicode_display_width(ch: char) -> u16 {
     // Character width is at most 2, so truncation is impossible.
-    unicode_width::UnicodeWidthChar::width(ch).unwrap_or(0) as u16
+    u16::try_from(unicode_width::UnicodeWidthChar::width(ch).unwrap_or(0)).unwrap_or(2)
 }
 
 // ─── ViewBuffer (lifecycle API) ─────────────────────────

@@ -102,10 +102,8 @@ impl Backend for CrosstermBackend {
             if !full && self.prev_cells.get(i) == Some(cell) {
                 continue;
             }
-            #[allow(clippy::cast_possible_truncation)]
-            let row = (i / w) as u16;
-            #[allow(clippy::cast_possible_truncation)]
-            let col = (i % w) as u16;
+            let row = u16::try_from(i / w).unwrap_or(u16::MAX);
+            let col = u16::try_from(i % w).unwrap_or(u16::MAX);
 
             if row != cur_row || col != cur_col {
                 let _ = queue!(self.stdout, cursor::MoveTo(col, row));

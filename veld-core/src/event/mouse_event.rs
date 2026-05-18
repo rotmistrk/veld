@@ -1,4 +1,5 @@
 use super::{KeyMod, MouseAction, MouseButton};
+use crate::geometry::Point;
 
 /// Mouse event — coordinates are relative to receiving view (in cells).
 #[derive(Clone, Debug)]
@@ -17,14 +18,11 @@ pub struct MouseEvent {
 }
 
 impl MouseEvent {
-    #[allow(clippy::too_many_arguments)]
     pub fn new(
         action: MouseAction,
         button: MouseButton,
-        x: u16,
-        y: u16,
-        abs_x: u16,
-        abs_y: u16,
+        pos: Point,
+        abs_pos: Point,
         sub_x: Option<u8>,
         sub_y: Option<u8>,
         modifiers: KeyMod,
@@ -32,10 +30,10 @@ impl MouseEvent {
         Self {
             action,
             button,
-            x,
-            y,
-            abs_x,
-            abs_y,
+            x: pos.x(),
+            y: pos.y(),
+            abs_x: abs_pos.x(),
+            abs_y: abs_pos.y(),
             sub_x,
             sub_y,
             modifiers,

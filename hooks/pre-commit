@@ -85,7 +85,16 @@ if [ -n "$UNSAFE_HITS" ]; then
     exit 1
 fi
 
-# 8. No hardcoded box-drawing glyphs in view/widget code
+# 8. No #[allow(clippy::...)] bypasses in library code
+echo "  no clippy allows..."
+ALLOW_HITS=$(grep -rn '#\[allow(clippy::' veld-core/src veld-edit/src veld-render/src veld-widgets/src --include='*.rs' | grep -v '_test\|#\[cfg(test)\]' || true)
+if [ -n "$ALLOW_HITS" ]; then
+    echo "$ALLOW_HITS" | head -10
+    echo "❌ #[allow(clippy::...)] found — fix the code instead of suppressing lints"
+    exit 1
+fi
+
+# 9. No hardcoded box-drawing glyphs in view/widget code
 echo "  no hardcoded glyphs..."
 GLYPH_HITS=$(grep -rn '[│─┌┐└┘╭╮╰╯├┤┬┴┼═║╔╗╚╝╠╣╦╩╬]' veld-core/src veld-widgets/src --include='*.rs' | grep -v '_test\|#\[cfg(test)\]' || true)
 if [ -n "$GLYPH_HITS" ]; then

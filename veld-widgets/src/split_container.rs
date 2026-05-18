@@ -8,6 +8,35 @@ use veld_core::style::StyleId;
 
 use crate::split_dir::SplitDir;
 
+/// Convert a ratio (0.0–1.0) applied to a total into a u16.
+/// Avoids float-to-integer `as` casts that trigger clippy lints.
+#[inline]
+fn ratio_to_u16(ratio: f32, total: u16) -> u16 {
+    // Use integer arithmetic: ratio * 1024 as u32, then multiply by total / 1024.
+    // This avoids float→int `as` entirely.
+    let clamped = if ratio <= 0.0 {
+        return 0;
+    } else if ratio >= 1.0 {
+        return total;
+    } else {
+        ratio
+    };
+    // ratio is in (0.0, 1.0). Compute via fixed-point: (total * numerator) / 1024
+    // where numerator = floor(ratio * 1024). Since ratio < 1.0, numerator < 1024.
+    let frac_bits = clamped.to_bits();
+    // IEEE 754: exponent = ((bits >> 23) & 0xFF) - 127, for 0 < ratio < 1 exponent is negative
+    let biased_exp = (frac_bits >> 23) & 0xFF; // u32
+                                               // For ratio in (0,1): biased_exp is in [1, 126] (exponent = biased - 127 = [-126, -1])
+                                               // mantissa with implicit 1 bit
+    let mantissa = (frac_bits & 0x007F_FFFF) | 0x0080_0000; // 24 bits
+                                                            // We want ratio * total. ratio = mantissa * 2^(biased_exp - 127 - 23)
+                                                            // ratio * total = mantissa * total * 2^(biased_exp - 150)
+                                                            // Since biased_exp <= 126, shift = 150 - biased_exp >= 24
+    let shift = 150_u32.saturating_sub(biased_exp);
+    let product = (u64::from(mantissa) * u64::from(total)) >> shift;
+    u16::try_from(product).unwrap_or(total)
+}
+
 /// GroupChrome that splits space into two panes with a resizable divider.
 pub struct SplitContainer {
     direction: SplitDir,
@@ -69,16 +98,14 @@ impl SplitContainer {
         match self.direction {
             SplitDir::Vertical => {
                 let total_w = total.w().saturating_sub(1); // 1 col for divider
-                #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-                let left_w = ((total_w as f32) * self.ratio) as u16;
+                let left_w = ratio_to_u16(self.ratio, total_w);
                 let left_w = left_w.max(self.min_size).min(total_w.saturating_sub(self.min_size));
                 let right_w = total_w.saturating_sub(left_w);
                 (Size::new(left_w, total.h()), Size::new(right_w, total.h()))
             }
             SplitDir::Horizontal => {
                 let total_h = total.h().saturating_sub(1); // 1 row for divider
-                #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-                let top_h = ((total_h as f32) * self.ratio) as u16;
+                let top_h = ratio_to_u16(self.ratio, total_h);
                 let top_h = top_h.max(self.min_size).min(total_h.saturating_sub(self.min_size));
                 let bot_h = total_h.saturating_sub(top_h);
                 (Size::new(total.w(), top_h), Size::new(total.w(), bot_h))

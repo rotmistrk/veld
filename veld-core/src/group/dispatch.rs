@@ -1,6 +1,7 @@
 //! Event dispatch logic for GroupCore (three-phase + mouse).
 
 use crate::event::{Event, HandleResult, KeyEvent, MouseEvent};
+use crate::geometry::Point;
 use crate::group::GroupCore;
 use crate::group_chrome::{ChildSlot, GroupChrome};
 
@@ -58,10 +59,11 @@ impl<C: GroupChrome> GroupCore<C> {
             let translated = Event::Mouse(MouseEvent::new(
                 mouse.action(),
                 mouse.button(),
-                mouse.x().saturating_sub(origin.x()),
-                mouse.y().saturating_sub(origin.y()),
-                mouse.abs_x(),
-                mouse.abs_y(),
+                Point::new(
+                    mouse.x().saturating_sub(origin.x()),
+                    mouse.y().saturating_sub(origin.y()),
+                ),
+                Point::new(mouse.abs_x(), mouse.abs_y()),
                 mouse.sub_x(),
                 mouse.sub_y(),
                 mouse.modifiers(),

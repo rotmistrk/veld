@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use veld_core::drawable::Drawable;
 use veld_core::event::{Event, HandleResult, KeyCode, KeyEvent, KeyMod, MouseAction, MouseButton, MouseEvent};
+use veld_core::geometry::Point;
 use veld_core::geometry::Size;
 use veld_core::group::GroupCore;
 use veld_core::group_chrome::{ChildSlot, GroupChrome};
@@ -104,10 +105,8 @@ fn mouse_coordinate_translation() {
     let mouse = MouseEvent::new(
         MouseAction::Press,
         MouseButton::Left,
-        12,
-        2,
-        12,
-        2,
+        Point::new(12, 2),
+        Point::new(12, 2),
         None,
         None,
         KeyMod::default(),

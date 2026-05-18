@@ -2,9 +2,8 @@
 
 /// Saturating cast from usize to u16.
 #[inline]
-#[allow(clippy::cast_possible_truncation)]
 fn sat_u16(val: usize) -> u16 {
-    val.min(u16::MAX as usize) as u16
+    u16::try_from(val).unwrap_or(u16::MAX)
 }
 
 mod columnar;

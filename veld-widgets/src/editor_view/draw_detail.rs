@@ -5,31 +5,30 @@ use veld_core::geometry::Point;
 use veld_core::style::StyleId;
 use veld_edit::highlight::HighlightSpan;
 
+use super::draw_ctx::DrawCtx;
 use super::EditorView;
 use crate::sat_u16;
 
 impl EditorView {
-    #[allow(clippy::too_many_arguments)]
     pub(super) fn draw_line_segment(
         &self,
-        buf: &mut dyn Drawable,
+        ctx: &mut DrawCtx<'_>,
         row: u16,
         chars: &[char],
-        col_start: usize,
-        col_end: usize,
-        text_width: u16,
+        col_range: std::ops::Range<usize>,
         hl_spans: &[HighlightSpan],
         line_idx: usize,
-        focused: bool,
     ) {
         let gw = self.gutter_width;
         let sel = self.editor.selection();
         let cursor = self.editor.cursor();
+        let focused = ctx.focused();
         let invis = self.config.show_invisible_chars();
-        for (i, &ch) in chars[col_start..col_end].iter().enumerate() {
-            let col = col_start + i;
+        for (i, &ch) in chars[col_range.clone()].iter().enumerate() {
+            let col = col_range.start + i;
             let x = gw + sat_u16(i);
-            buf.set_style(self.style_for_char(col, line_idx, hl_spans, sel, cursor, focused));
+            ctx.buf()
+                .set_style(self.style_for_char(col, line_idx, hl_spans, sel, cursor, focused));
             let display = if invis && ch == ' ' {
                 '·'
             } else if invis && ch == '\t' {
@@ -37,38 +36,35 @@ impl EditorView {
             } else {
                 ch
             };
-            buf.put_char(Point::new(x, row), display);
+            ctx.buf().put_char(Point::new(x, row), display);
         }
-        self.draw_cursor_at(buf, row, chars, col_start, col_end, text_width, line_idx, focused);
+        self.draw_cursor_at(ctx, row, chars, col_range, line_idx);
     }
 
-    #[allow(clippy::too_many_arguments)]
     fn draw_cursor_at(
         &self,
-        buf: &mut dyn Drawable,
+        ctx: &mut DrawCtx<'_>,
         row: u16,
         chars: &[char],
-        col_start: usize,
-        col_end: usize,
-        text_width: u16,
+        col_range: std::ops::Range<usize>,
         line_idx: usize,
-        focused: bool,
     ) {
         let cursor = self.editor.cursor();
-        if focused && cursor.line() == line_idx {
+        let tw = ctx.text_width();
+        if ctx.focused() && cursor.line() == line_idx {
             let cc = cursor.col();
-            if cc >= col_start && cc <= col_end {
-                let rel = cc - col_start;
-                if sat_u16(rel) < text_width {
-                    buf.set_style(StyleId::CURSOR);
-                    buf.put_char(
+            if cc >= col_range.start && cc <= col_range.end {
+                let rel = cc - col_range.start;
+                if sat_u16(rel) < tw {
+                    ctx.buf().set_style(StyleId::CURSOR);
+                    ctx.buf().put_char(
                         Point::new(self.gutter_width + sat_u16(rel), row),
                         chars.get(cc).copied().unwrap_or(' '),
                     );
                 }
             }
         }
-        buf.set_style(StyleId::DEFAULT);
+        ctx.buf().set_style(StyleId::DEFAULT);
     }
 
     pub(super) fn style_for_char(

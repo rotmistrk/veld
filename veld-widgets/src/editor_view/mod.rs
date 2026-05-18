@@ -3,6 +3,7 @@
 
 mod config;
 mod draw;
+mod draw_ctx;
 mod draw_detail;
 mod events;
 

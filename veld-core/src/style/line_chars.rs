@@ -15,32 +15,23 @@ pub struct LineChars {
 }
 
 impl LineChars {
-    #[allow(clippy::too_many_arguments)]
-    pub const fn new(
-        h: char,
-        v: char,
-        tl: char,
-        tr: char,
-        bl: char,
-        br: char,
-        t_down: char,
-        t_up: char,
-        t_right: char,
-        t_left: char,
-        cross: char,
-    ) -> Self {
+    /// Create from individual line/corner/junction characters.
+    /// `lines`: [horizontal, vertical]
+    /// `corners`: [top-left, top-right, bottom-left, bottom-right]
+    /// `junctions`: [t-down, t-up, t-right, t-left, cross]
+    pub const fn new(lines: [char; 2], corners: [char; 4], junctions: [char; 5]) -> Self {
         Self {
-            h,
-            v,
-            tl,
-            tr,
-            bl,
-            br,
-            t_down,
-            t_up,
-            t_right,
-            t_left,
-            cross,
+            h: lines[0],
+            v: lines[1],
+            tl: corners[0],
+            tr: corners[1],
+            bl: corners[2],
+            br: corners[3],
+            t_down: junctions[0],
+            t_up: junctions[1],
+            t_right: junctions[2],
+            t_left: junctions[3],
+            cross: junctions[4],
         }
     }
 
@@ -78,11 +69,11 @@ impl LineChars {
         self.cross
     }
 
-    pub const ASCII: Self = Self::new('-', '|', '+', '+', '+', '+', '+', '+', '+', '+', '+');
+    pub const ASCII: Self = Self::new(['-', '|'], ['+', '+', '+', '+'], ['+', '+', '+', '+', '+']);
 
-    pub const THIN: Self = Self::new('─', '│', '┌', '┐', '└', '┘', '┬', '┴', '├', '┤', '┼');
+    pub const THIN: Self = Self::new(['─', '│'], ['┌', '┐', '└', '┘'], ['┬', '┴', '├', '┤', '┼']);
 
-    pub const DOUBLE: Self = Self::new('═', '║', '╔', '╗', '╚', '╝', '╦', '╩', '╠', '╣', '╬');
+    pub const DOUBLE: Self = Self::new(['═', '║'], ['╔', '╗', '╚', '╝'], ['╦', '╩', '╠', '╣', '╬']);
 
-    pub const ROUNDED: Self = Self::new('─', '│', '╭', '╮', '╰', '╯', '┬', '┴', '├', '┤', '┼');
+    pub const ROUNDED: Self = Self::new(['─', '│'], ['╭', '╮', '╰', '╯'], ['┬', '┴', '├', '┤', '┼']);
 }

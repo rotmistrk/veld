@@ -4,6 +4,7 @@ use crossterm::event::{
     Event as CtEvent, KeyCode as CtKey, KeyModifiers, MouseButton as CtButton, MouseEventKind as CtMouseKind,
 };
 use veld_core::event::{Event, KeyCode, KeyEvent, KeyMod, MouseAction, MouseButton, MouseEvent};
+use veld_core::geometry::Point;
 
 /// Convert a crossterm event to a veld event. Returns None for unsupported events.
 pub(crate) fn convert_event(ct: CtEvent) -> Option<Event> {
@@ -54,7 +55,13 @@ fn convert_mouse(m: crossterm::event::MouseEvent) -> Option<Event> {
     };
     let mods = convert_modifiers(m.modifiers);
     Some(Event::Mouse(MouseEvent::new(
-        action, button, m.column, m.row, m.column, m.row, None, None, mods,
+        action,
+        button,
+        Point::new(m.column, m.row),
+        Point::new(m.column, m.row),
+        None,
+        None,
+        mods,
     )))
 }
 

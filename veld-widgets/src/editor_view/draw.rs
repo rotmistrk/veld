@@ -5,6 +5,7 @@ use veld_core::geometry::{Point, Size};
 use veld_core::style::StyleId;
 use veld_edit::highlight::HighlightSpan;
 
+use super::draw_ctx::DrawCtx;
 use super::EditorView;
 use crate::sat_u16;
 
@@ -33,35 +34,24 @@ impl EditorView {
         let (first_line, last_line) = self.viewport.visible_line_range(self.wrap_layout.as_ref());
         let highlights = self.get_highlights(first_line, last_line);
         let total_lines = self.editor.buffer().line_count();
-        self.draw_visible_lines(
-            buf,
-            first_line,
-            last_line,
-            draw_height,
-            text_width,
-            &highlights,
-            focused,
-        );
+        let mut ctx = DrawCtx::new(buf, text_width, focused);
+        self.draw_visible_lines(&mut ctx, first_line, last_line, draw_height, &highlights);
         if self.config.show_scrollbar_v() && draw_height > 0 {
-            self.draw_scrollbar(buf, w - 1, draw_height, first_line, total_lines);
+            self.draw_scrollbar(ctx.buf(), w - 1, draw_height, first_line, total_lines);
         }
         if self.command_line_active && h > 0 {
-            self.draw_command_line(buf, h - 1, w);
+            self.draw_command_line(ctx.buf(), h - 1, w);
         }
     }
 
-    #[allow(clippy::too_many_arguments)]
     fn draw_visible_lines(
         &self,
-        buf: &mut dyn Drawable,
+        ctx: &mut DrawCtx<'_>,
         first_line: usize,
         last_line: usize,
         draw_height: u16,
-        text_width: u16,
         highlights: &[Vec<HighlightSpan>],
-        focused: bool,
     ) {
-        let cursor = self.editor.cursor();
         let mut phys_row: u16 = 0;
         for line_idx in first_line..=last_line {
             if phys_row >= draw_height {
@@ -78,65 +68,55 @@ impl EditorView {
                 if phys_row >= draw_height {
                     break;
                 }
-                self.draw_physical_row(
-                    buf,
-                    phys_row,
-                    line_idx,
-                    sub_row,
-                    &chars,
-                    text_width,
-                    &hl_spans,
-                    rows_for_line,
-                    focused,
-                    cursor,
-                );
+                self.draw_physical_row(ctx, phys_row, line_idx, sub_row, &chars, &hl_spans);
+                if self.config.show_invisible_chars() && sub_row == rows_for_line - 1 {
+                    let tw = ctx.text_width();
+                    let cs = sub_row * (tw as usize);
+                    let ep = chars.len().saturating_sub(cs);
+                    if sat_u16(ep) < tw {
+                        ctx.buf().set_style(StyleId::INVISIBLE);
+                        ctx.buf()
+                            .put_char(Point::new(self.gutter_width + sat_u16(ep), phys_row), '¶');
+                    }
+                }
                 phys_row += 1;
             }
         }
     }
 
-    #[allow(clippy::too_many_arguments)]
     fn draw_physical_row(
         &self,
-        buf: &mut dyn Drawable,
+        ctx: &mut DrawCtx<'_>,
         phys_row: u16,
         line_idx: usize,
         sub_row: usize,
         chars: &[char],
-        text_width: u16,
         hl_spans: &[HighlightSpan],
-        rows_for_line: usize,
-        focused: bool,
-        cursor: veld_edit::cursor::Cursor,
     ) {
+        let tw = ctx.text_width();
+        let focused = ctx.focused();
+        let cursor = self.editor.cursor();
         let is_cur = focused && cursor.line() == line_idx;
         if self.config.show_current_line() && is_cur {
-            buf.set_style(StyleId::CURRENT_LINE);
-            for x in self.gutter_width..self.gutter_width + text_width {
-                buf.put_char(Point::new(x, phys_row), ' ');
+            ctx.buf().set_style(StyleId::CURRENT_LINE);
+            for x in self.gutter_width..self.gutter_width + tw {
+                ctx.buf().put_char(Point::new(x, phys_row), ' ');
             }
         }
         if self.config.show_line_numbers() {
-            self.draw_gutter(buf, phys_row, line_idx, sub_row, is_cur);
+            self.draw_gutter(ctx.buf(), phys_row, line_idx, sub_row, is_cur);
         }
-        let cs = sub_row * (text_width as usize);
-        let ce = (cs + text_width as usize).min(chars.len());
-        self.draw_line_segment(buf, phys_row, chars, cs, ce, text_width, hl_spans, line_idx, focused);
+        let cs = sub_row * (tw as usize);
+        let ce = (cs + tw as usize).min(chars.len());
+        self.draw_line_segment(ctx, phys_row, chars, cs..ce, hl_spans, line_idx);
         if self.config.show_indent_guides() {
-            self.draw_indent_guides(buf, phys_row, chars, cs, text_width);
+            self.draw_indent_guides(ctx.buf(), phys_row, chars, cs, tw);
         }
         if let Some(rc) = self.config.show_ruler() {
             let rx = rc.saturating_sub(sat_u16(cs));
-            if rx < text_width {
-                buf.set_style(StyleId::RULER);
-                buf.put_char(Point::new(self.gutter_width + rx, phys_row), '│');
-            }
-        }
-        if self.config.show_invisible_chars() && sub_row == rows_for_line - 1 {
-            let ep = chars.len().saturating_sub(cs);
-            if sat_u16(ep) < text_width {
-                buf.set_style(StyleId::INVISIBLE);
-                buf.put_char(Point::new(self.gutter_width + sat_u16(ep), phys_row), '¶');
+            if rx < tw {
+                ctx.buf().set_style(StyleId::RULER);
+                ctx.buf().put_char(Point::new(self.gutter_width + rx, phys_row), '│');
             }
         }
     }
