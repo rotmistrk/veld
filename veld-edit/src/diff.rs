@@ -22,9 +22,9 @@ pub enum DiffLine {
 #[derive(Clone, Debug)]
 pub struct Hunk {
     old_start: usize,
-    old_count: usize,
+    pub(crate) old_count: usize,
     new_start: usize,
-    new_count: usize,
+    pub(crate) new_count: usize,
     lines: Vec<DiffLine>,
 }
 
@@ -83,6 +83,12 @@ impl DiffModel {
             mode: DiffMode::Unified,
             current_hunk: 0,
         }
+    }
+
+    /// Compute a diff between old and new text.
+    pub fn compute(old: &str, new: &str, context_lines: usize) -> Self {
+        let hunks = crate::diff_compute::compute_hunks(old, new, context_lines);
+        Self::new(hunks, context_lines)
     }
 
     pub fn hunks(&self) -> &[Hunk] {

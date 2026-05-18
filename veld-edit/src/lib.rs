@@ -10,6 +10,9 @@ pub mod command;
 pub mod cursor;
 pub mod decoration;
 pub mod diff;
+mod diff_compute;
+#[cfg(test)]
+mod diff_tests;
 pub mod document;
 pub mod editor;
 pub mod editor_api;
