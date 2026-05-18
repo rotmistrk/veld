@@ -1,3 +1,4 @@
+#![allow(clippy::too_many_lines)]
 //! Demo: Buffer compositing with wide chars, borders, and overlapping blits.
 
 use std::io::{self, Write};

@@ -1,3 +1,4 @@
+#![allow(clippy::too_many_lines)]
 //! Demo: All veld widgets in a single interactive screen.
 
 use std::io;
