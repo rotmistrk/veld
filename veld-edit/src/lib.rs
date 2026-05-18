@@ -11,6 +11,9 @@ pub mod cursor;
 pub mod decoration;
 pub mod diff;
 mod diff_compute;
+pub mod diff_position;
+#[cfg(test)]
+mod diff_position_tests;
 #[cfg(test)]
 mod diff_tests;
 pub mod document;
