@@ -69,6 +69,7 @@ impl SplitContainer {
         match self.direction {
             SplitDir::Vertical => {
                 let total_w = total.w().saturating_sub(1); // 1 col for divider
+                #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
                 let left_w = ((total_w as f32) * self.ratio) as u16;
                 let left_w = left_w.max(self.min_size).min(total_w.saturating_sub(self.min_size));
                 let right_w = total_w.saturating_sub(left_w);
@@ -76,6 +77,7 @@ impl SplitContainer {
             }
             SplitDir::Horizontal => {
                 let total_h = total.h().saturating_sub(1); // 1 row for divider
+                #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
                 let top_h = ((total_h as f32) * self.ratio) as u16;
                 let top_h = top_h.max(self.min_size).min(total_h.saturating_sub(self.min_size));
                 let bot_h = total_h.saturating_sub(top_h);

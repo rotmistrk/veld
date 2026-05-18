@@ -10,6 +10,7 @@ use veld_core::style::StyleId;
 use veld_edit::diff::{DiffLine, DiffModel};
 
 use crate::diff_styles::DiffStyles;
+use crate::sat_u16;
 
 /// Side-by-side diff: left=old, right=new, synced scroll, hunk navigation.
 pub struct SideBySideDiff {
@@ -89,7 +90,7 @@ impl LeafContent for SideBySideDiff {
         let (left, right) = self.build_sides();
         let h = size.h() as usize;
         let half_w = (size.w().saturating_sub(1) / 2) as usize;
-        let div_x = half_w as u16;
+        let div_x = sat_u16(half_w);
         // Draw divider
         buf.set_style(StyleId::BORDER);
         for y in 0..size.h() {
@@ -104,7 +105,7 @@ impl LeafContent for SideBySideDiff {
                     SideLine::Text(s, style) => {
                         buf.set_style(*style);
                         let t: String = s.chars().take(half_w).collect();
-                        buf.print(Point::new(0, row as u16), &t);
+                        buf.print(Point::new(0, sat_u16(row)), &t);
                     }
                     SideLine::Empty => {}
                 }
@@ -115,7 +116,7 @@ impl LeafContent for SideBySideDiff {
                     SideLine::Text(s, style) => {
                         buf.set_style(*style);
                         let t: String = s.chars().take(half_w).collect();
-                        buf.print(Point::new(div_x + 1, row as u16), &t);
+                        buf.print(Point::new(div_x + 1, sat_u16(row)), &t);
                     }
                     SideLine::Empty => {}
                 }

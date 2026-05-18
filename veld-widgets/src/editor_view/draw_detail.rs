@@ -6,6 +6,7 @@ use veld_core::style::StyleId;
 use veld_edit::highlight::HighlightSpan;
 
 use super::EditorView;
+use crate::sat_u16;
 
 impl EditorView {
     #[allow(clippy::too_many_arguments)]
@@ -27,7 +28,7 @@ impl EditorView {
         let invis = self.config.show_invisible_chars();
         for (i, &ch) in chars[col_start..col_end].iter().enumerate() {
             let col = col_start + i;
-            let x = gw + i as u16;
+            let x = gw + sat_u16(i);
             buf.set_style(self.style_for_char(col, line_idx, hl_spans, sel, cursor, focused));
             let display = if invis && ch == ' ' {
                 '·'
@@ -58,10 +59,10 @@ impl EditorView {
             let cc = cursor.col();
             if cc >= col_start && cc <= col_end {
                 let rel = cc - col_start;
-                if (rel as u16) < text_width {
+                if sat_u16(rel) < text_width {
                     buf.set_style(StyleId::CURSOR);
                     buf.put_char(
-                        Point::new(self.gutter_width + rel as u16, row),
+                        Point::new(self.gutter_width + sat_u16(rel), row),
                         chars.get(cc).copied().unwrap_or(' '),
                     );
                 }
@@ -117,7 +118,7 @@ impl EditorView {
         buf.print(Point::new(0, row), &display);
         let cx = text.chars().count().min(width as usize - 1);
         buf.set_style(StyleId::CURSOR);
-        buf.put_char(Point::new(cx as u16, row), ' ');
+        buf.put_char(Point::new(sat_u16(cx), row), ' ');
         buf.set_style(StyleId::DEFAULT);
     }
 }

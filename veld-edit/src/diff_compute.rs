@@ -33,7 +33,7 @@ fn myers_diff<'a>(old: &[&'a str], new: &[&'a str]) -> Vec<Edit> {
     let size = 2 * max + 1;
     let mut v = vec![0usize; size];
     let mut trace: Vec<Vec<usize>> = Vec::new();
-    let idx = |k: isize| -> usize { (k + max as isize) as usize };
+    let idx = |k: isize| -> usize { (k + max as isize).unsigned_abs() };
 
     'outer: for d in 0..=max {
         trace.push(v.clone());
@@ -43,7 +43,7 @@ fn myers_diff<'a>(old: &[&'a str], new: &[&'a str]) -> Vec<Edit> {
             } else {
                 v[idx(k - 1)] + 1
             };
-            let mut y = (x as isize - k) as usize;
+            let mut y = (x as isize - k).unsigned_abs();
             while x < n && y < m && old[x] == new[y] {
                 x += 1;
                 y += 1;
@@ -59,7 +59,7 @@ fn myers_diff<'a>(old: &[&'a str], new: &[&'a str]) -> Vec<Edit> {
 }
 
 fn backtrack(trace: &[Vec<usize>], n: usize, m: usize, max: usize) -> Vec<Edit> {
-    let idx = |k: isize| -> usize { (k + max as isize) as usize };
+    let idx = |k: isize| -> usize { (k + max as isize).unsigned_abs() };
     let mut edits = Vec::new();
     let mut x = n;
     let mut y = m;
@@ -73,7 +73,7 @@ fn backtrack(trace: &[Vec<usize>], n: usize, m: usize, max: usize) -> Vec<Edit> 
             k - 1
         };
         let prev_x = v[idx(prev_k)];
-        let prev_y = (prev_x as isize - prev_k) as usize;
+        let prev_y = (prev_x as isize - prev_k).unsigned_abs();
         while x > prev_x && y > prev_y {
             x -= 1;
             y -= 1;

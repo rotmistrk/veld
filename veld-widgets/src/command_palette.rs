@@ -7,6 +7,7 @@ use veld_core::layout::{SizeHint, Stretch};
 use veld_core::leaf::LeafContent;
 use veld_core::style::StyleId;
 
+use crate::sat_u16;
 use crate::InputLine;
 
 /// A single-line command input that activates on ':' and deactivates on Escape/Enter.
@@ -62,7 +63,7 @@ impl LeafContent for CommandPalette {
         }
         buf.set_style(StyleId::DEFAULT);
         buf.print(Point::new(0, 0), &self.prompt);
-        let offset = self.prompt.chars().count() as u16;
+        let offset = sat_u16(self.prompt.chars().count());
         let input_w = size.w().saturating_sub(offset) as usize;
         self.input.ensure_cursor_visible(input_w);
         let visible = self.input.visible_text(input_w);
@@ -75,7 +76,7 @@ impl LeafContent for CommandPalette {
             if cursor_col < size.w() as usize {
                 buf.set_style(StyleId::CURSOR);
                 let ch = self.input.text()[self.input.cursor()..].chars().next().unwrap_or(' ');
-                buf.put_char(Point::new(cursor_col as u16, 0), ch);
+                buf.put_char(Point::new(sat_u16(cursor_col), 0), ch);
                 buf.set_style(StyleId::DEFAULT);
             }
         }

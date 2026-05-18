@@ -136,10 +136,13 @@ impl Drawable for Buffer {
                 continue;
             }
             let cw = unicode_display_width(ch);
-            let cx = col as u16;
+            // col is >= 0 here (checked above), cast is safe
+            let cx = col.unsigned_abs();
             if cx + cw > self.width {
                 break;
             }
+            // cw is at most 2, fits in u8
+            #[allow(clippy::cast_possible_truncation)]
             self.put_cell(cx, pos.y(), ch, style, cw as u8);
             col += cw as i16;
         }
@@ -149,15 +152,19 @@ impl Drawable for Buffer {
         if pos.x() < self.width && pos.y() < self.height {
             let style = self.current_style;
             let cw = unicode_display_width(ch);
+            // cw is at most 2, fits in u8
+            #[allow(clippy::cast_possible_truncation)]
             self.put_cell(pos.x(), pos.y(), ch, style, cw as u8);
         }
     }
 
     fn fill_rect(&mut self, x: i16, y: i16, w: u16, h: u16, ch: char) {
         let style = self.current_style;
-        let x0 = x.max(0) as u16;
-        let y0 = y.max(0) as u16;
+        let x0 = x.max(0).unsigned_abs();
+        let y0 = y.max(0).unsigned_abs();
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
         let x1 = ((x as i32 + w as i32).min(self.width as i32)) as u16;
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
         let y1 = ((y as i32 + h as i32).min(self.height as i32)) as u16;
         for row in y0..y1 {
             for col in x0..x1 {
@@ -179,9 +186,9 @@ impl Drawable for Buffer {
         } else {
             (x_end, x_start)
         };
-        let x0 = a.max(0) as u16;
-        let x1 = (b.min(self.width as i16 - 1)) as u16;
-        let row = y as u16;
+        let x0 = a.max(0).unsigned_abs();
+        let x1 = (b.min(self.width as i16 - 1)).unsigned_abs();
+        let row = y.unsigned_abs();
         for col in x0..=x1 {
             self.draw_line_cell(col, row, LEFT | RIGHT, &lc);
         }
@@ -200,9 +207,9 @@ impl Drawable for Buffer {
         } else {
             (y_end, y_start)
         };
-        let y0 = a.max(0) as u16;
-        let y1 = (b.min(self.height as i16 - 1)) as u16;
-        let col = x as u16;
+        let y0 = a.max(0).unsigned_abs();
+        let y1 = (b.min(self.height as i16 - 1)).unsigned_abs();
+        let col = x.unsigned_abs();
         for row in y0..=y1 {
             self.draw_line_cell(col, row, UP | DOWN, &lc);
         }
@@ -213,7 +220,9 @@ impl Drawable for Buffer {
     }
 }
 
+#[allow(clippy::cast_possible_truncation)]
 fn unicode_display_width(ch: char) -> u16 {
+    // Character width is at most 2, so truncation is impossible.
     unicode_width::UnicodeWidthChar::width(ch).unwrap_or(0) as u16
 }
 

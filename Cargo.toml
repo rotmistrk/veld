@@ -9,6 +9,5 @@ expect_used = "deny"
 wildcard_imports = "deny"
 too_many_arguments = "deny"
 cognitive_complexity = "deny"
-# TODO: enable after fixing 75 cast sites
-# cast_possible_truncation = "deny"
-# cast_sign_loss = "deny"
+cast_possible_truncation = "deny"
+cast_sign_loss = "deny"

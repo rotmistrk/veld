@@ -102,7 +102,9 @@ impl Backend for CrosstermBackend {
             if !full && self.prev_cells.get(i) == Some(cell) {
                 continue;
             }
+            #[allow(clippy::cast_possible_truncation)]
             let row = (i / w) as u16;
+            #[allow(clippy::cast_possible_truncation)]
             let col = (i % w) as u16;
 
             if row != cur_row || col != cur_col {

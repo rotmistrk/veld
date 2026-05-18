@@ -6,6 +6,7 @@ use veld_core::leaf::LeafContent;
 use veld_core::style::StyleId;
 
 use crate::columnar::Columnar;
+use crate::sat_u16;
 use crate::sort_dir::SortDir;
 use crate::table_items::TableItems;
 
@@ -199,7 +200,7 @@ impl LeafContent for TableView {
                 buf.set_style(StyleId::DEFAULT);
             }
             let row_text = self.format_data_row(row_idx);
-            buf.print(Point::new(0, (i + 1) as u16), &row_text);
+            buf.print(Point::new(0, sat_u16(i + 1)), &row_text);
         }
     }
 
@@ -212,8 +213,8 @@ impl LeafContent for TableView {
 
     fn size_hint(&self) -> SizeHint {
         let total_w: u16 =
-            self.columns.iter().map(|c| c.width).sum::<u16>() + self.columns.len().saturating_sub(1) as u16;
-        let h = (self.items.row_count() as u16 + 1).clamp(2, 20);
+            self.columns.iter().map(|c| c.width).sum::<u16>() + sat_u16(self.columns.len().saturating_sub(1));
+        let h = (sat_u16(self.items.row_count()) + 1).clamp(2, 20);
         SizeHint::new(Size::new(1, 1), Size::new(total_w.max(1), h), None, Stretch::new(1, 1))
     }
 

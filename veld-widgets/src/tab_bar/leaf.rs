@@ -8,6 +8,7 @@ use veld_core::leaf::LeafContent;
 use veld_core::style::StyleId;
 
 use super::TabBar;
+use crate::sat_u16;
 
 impl TabBar {
     fn draw_tab(&self, buf: &mut dyn Drawable, idx: usize, x: &mut u16, num: &mut u16) -> bool {
@@ -28,7 +29,7 @@ impl TabBar {
             if *num <= 9 {
                 let ns = format!("{num}:");
                 buf.print(Point::new(*x, 0), &ns);
-                *x += ns.len() as u16;
+                *x += sat_u16(ns.len());
             }
         }
         let max_label = (self.width - *x).saturating_sub(3) as usize;
@@ -38,7 +39,7 @@ impl TabBar {
             &tab.label
         };
         buf.print(Point::new(*x, 0), label);
-        *x += label.len() as u16;
+        *x += sat_u16(label.len());
         if tab.dirty {
             buf.print(Point::new(*x, 0), " •");
             *x += 2;

@@ -9,6 +9,8 @@ use veld_core::style::StyleId;
 
 use veld_edit::diff::{DiffLine, DiffModel};
 
+use crate::sat_u16;
+
 use crate::diff_styles::DiffStyles;
 
 /// Unified diff view with colored lines, hunk navigation.
@@ -111,7 +113,7 @@ impl LeafContent for DiffView {
             };
             buf.set_style(style);
             let display: String = text.chars().take(w).collect();
-            buf.print(Point::new(0, row as u16), &display);
+            buf.print(Point::new(0, sat_u16(row)), &display);
         }
     }
 

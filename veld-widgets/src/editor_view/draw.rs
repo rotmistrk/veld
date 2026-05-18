@@ -6,6 +6,7 @@ use veld_core::style::StyleId;
 use veld_edit::highlight::HighlightSpan;
 
 use super::EditorView;
+use crate::sat_u16;
 
 impl EditorView {
     pub(super) fn draw_impl(&mut self, buf: &mut dyn Drawable, size: Size, focused: bool) {
@@ -125,7 +126,7 @@ impl EditorView {
             self.draw_indent_guides(buf, phys_row, chars, cs, text_width);
         }
         if let Some(rc) = self.config.show_ruler() {
-            let rx = rc.saturating_sub(cs as u16);
+            let rx = rc.saturating_sub(sat_u16(cs));
             if rx < text_width {
                 buf.set_style(StyleId::RULER);
                 buf.put_char(Point::new(self.gutter_width + rx, phys_row), '│');
@@ -133,9 +134,9 @@ impl EditorView {
         }
         if self.config.show_invisible_chars() && sub_row == rows_for_line - 1 {
             let ep = chars.len().saturating_sub(cs);
-            if (ep as u16) < text_width {
+            if sat_u16(ep) < text_width {
                 buf.set_style(StyleId::INVISIBLE);
-                buf.put_char(Point::new(self.gutter_width + ep as u16, phys_row), '¶');
+                buf.put_char(Point::new(self.gutter_width + sat_u16(ep), phys_row), '¶');
             }
         }
     }
@@ -175,9 +176,9 @@ impl EditorView {
         let indent = chars.iter().take_while(|c| **c == ' ' || **c == '\t').count();
         let mut col = tw;
         while col < indent {
-            if col >= col_start && ((col - col_start) as u16) < tw_px {
+            if col >= col_start && sat_u16(col - col_start) < tw_px {
                 buf.set_style(StyleId::INDENT_GUIDE);
-                buf.put_char(Point::new(self.gutter_width + (col - col_start) as u16, row), '│');
+                buf.put_char(Point::new(self.gutter_width + sat_u16(col - col_start), row), '│');
             }
             col += tw;
         }

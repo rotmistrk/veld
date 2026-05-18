@@ -25,6 +25,7 @@ impl Palette {
     }
 
     pub fn register(&mut self, style: ResolvedStyle) -> StyleId {
+        #[allow(clippy::cast_possible_truncation)]
         let id = StyleId(self.styles.len() as u16);
         self.styles.push(style);
         id

@@ -7,6 +7,7 @@ use veld_core::layout::{SizeHint, Stretch};
 use veld_core::leaf::LeafContent;
 use veld_core::style::StyleId;
 
+use crate::sat_u16;
 use crate::scroll_content::ScrollContent;
 
 /// A LeafContent that wraps a ScrollContent and provides vertical scrolling with a scrollbar.
@@ -71,7 +72,7 @@ impl ScrollView {
         buf.set_style(StyleId::SCROLLBAR_THUMB);
         for i in 0..thumb_size {
             let y = (thumb_pos + i).min(vh - 1);
-            buf.put_char(Point::new(bar_x, y as u16), '█');
+            buf.put_char(Point::new(bar_x, sat_u16(y)), '█');
         }
     }
 }
@@ -92,7 +93,7 @@ impl LeafContent for ScrollView {
             if line_idx < total {
                 let line = self.content.render_line(line_idx);
                 let display: String = line.chars().take(text_w as usize).collect();
-                buf.print(Point::new(0, i as u16), &display);
+                buf.print(Point::new(0, sat_u16(i)), &display);
             }
         }
         if has_scrollbar {
@@ -141,7 +142,7 @@ impl LeafContent for ScrollView {
     }
 
     fn size_hint(&self) -> SizeHint {
-        let h = self.content.line_count().min(u16::MAX as usize) as u16;
+        let h = sat_u16(self.content.line_count());
         SizeHint::new(Size::new(1, 1), Size::new(40, h.min(20)), None, Stretch::new(1, 1))
     }
 

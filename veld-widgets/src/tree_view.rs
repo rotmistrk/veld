@@ -6,6 +6,7 @@ use veld_core::leaf::LeafContent;
 use veld_core::style::StyleId;
 
 use crate::expandable::Expandable;
+use crate::sat_u16;
 use crate::tree_item_source::TreeItemSource;
 
 /// Tree view with expand/collapse behavior.
@@ -165,7 +166,7 @@ impl LeafContent for TreeView {
             } else {
                 buf.set_style(StyleId::DEFAULT);
             }
-            buf.print(Point::new(0, i as u16), &line);
+            buf.print(Point::new(0, sat_u16(i)), &line);
         }
     }
 
@@ -177,7 +178,7 @@ impl LeafContent for TreeView {
     }
 
     fn size_hint(&self) -> SizeHint {
-        let h = (self.source.len() as u16).clamp(1, 20);
+        let h = sat_u16(self.source.len()).clamp(1, 20);
         SizeHint::new(Size::new(1, 1), Size::new(40, h), None, Stretch::new(1, 1))
     }
 

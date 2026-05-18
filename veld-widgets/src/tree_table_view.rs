@@ -7,6 +7,7 @@ use veld_core::style::StyleId;
 
 use crate::columnar::Columnar;
 use crate::expandable::Expandable;
+use crate::sat_u16;
 use crate::sort_dir::SortDir;
 use crate::tree_table_source::TreeTableSource;
 
@@ -232,7 +233,7 @@ impl LeafContent for TreeTableView {
             } else {
                 StyleId::DEFAULT
             });
-            buf.print(Point::new(0, (i + 1) as u16), &self.format_row(row_idx));
+            buf.print(Point::new(0, sat_u16(i + 1)), &self.format_row(row_idx));
         }
     }
 
@@ -245,8 +246,8 @@ impl LeafContent for TreeTableView {
 
     fn size_hint(&self) -> SizeHint {
         let total_w: u16 =
-            self.columns.iter().map(|c| c.width).sum::<u16>() + self.columns.len().saturating_sub(1) as u16;
-        let h = (self.source.len() as u16 + 1).clamp(2, 20);
+            self.columns.iter().map(|c| c.width).sum::<u16>() + sat_u16(self.columns.len().saturating_sub(1));
+        let h = (sat_u16(self.source.len()) + 1).clamp(2, 20);
         SizeHint::new(Size::new(1, 1), Size::new(total_w.max(1), h), None, Stretch::new(1, 1))
     }
 

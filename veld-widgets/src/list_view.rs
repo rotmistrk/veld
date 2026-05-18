@@ -9,6 +9,7 @@ use crate::filterable::Filterable;
 use crate::inline_editable::InlineEditable;
 use crate::input_line::InputLine;
 use crate::list_items::ListItems;
+use crate::sat_u16;
 
 /// Scrollable list with single selection and keyboard navigation.
 pub struct ListView {
@@ -215,16 +216,16 @@ impl LeafContent for ListView {
             if is_editing_row {
                 buf.set_style(StyleId::SELECTION);
                 if let Some(ed) = &self.editor {
-                    buf.print(Point::new(0, i as u16), ed.text());
+                    buf.print(Point::new(0, sat_u16(i)), ed.text());
                 }
             } else if vi == self.selected {
                 buf.set_style(StyleId::SELECTION);
                 let text = self.items.render_item(item_idx);
-                buf.print(Point::new(0, i as u16), &text);
+                buf.print(Point::new(0, sat_u16(i)), &text);
             } else {
                 buf.set_style(StyleId::DEFAULT);
                 let text = self.items.render_item(item_idx);
-                buf.print(Point::new(0, i as u16), &text);
+                buf.print(Point::new(0, sat_u16(i)), &text);
             }
         }
     }
@@ -238,11 +239,11 @@ impl LeafContent for ListView {
 
     fn size_hint(&self) -> SizeHint {
         let max_w = (0..self.items.len())
-            .map(|i| self.items.render_item(i).len() as u16)
+            .map(|i| sat_u16(self.items.render_item(i).len()))
             .max()
             .unwrap_or(1)
             .max(1);
-        let h = (self.visible_indices.len() as u16).clamp(1, 20);
+        let h = sat_u16(self.visible_indices.len()).clamp(1, 20);
         SizeHint::new(Size::new(1, 1), Size::new(max_w, h), None, Stretch::new(1, 1))
     }
 

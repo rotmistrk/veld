@@ -6,6 +6,7 @@ use veld_core::leaf::LeafContent;
 use veld_core::style::StyleId;
 
 use super::InputLine;
+use crate::sat_u16;
 
 fn draw_cursor(input: &InputLine, buf: &mut dyn Drawable, width: usize) {
     let cursor_col = input.text[input.scroll_offset..input.cursor].chars().count();
@@ -13,7 +14,7 @@ fn draw_cursor(input: &InputLine, buf: &mut dyn Drawable, width: usize) {
         buf.set_style(StyleId::CURSOR);
         let ch = input.text[input.cursor..].chars().next().unwrap_or(' ');
         let display_ch = input.echo_char.unwrap_or(ch);
-        buf.put_char(Point::new(cursor_col as u16, 0), display_ch);
+        buf.put_char(Point::new(sat_u16(cursor_col), 0), display_ch);
         buf.set_style(StyleId::DEFAULT);
     }
 }
@@ -39,9 +40,9 @@ impl LeafContent for InputLine {
                 buf.set_style(StyleId::DEFAULT);
                 buf.print(Point::new(0, 0), &visible[..hs]);
                 buf.set_style(StyleId::SELECTION);
-                buf.print(Point::new(hs as u16, 0), &visible[hs..he]);
+                buf.print(Point::new(sat_u16(hs), 0), &visible[hs..he]);
                 buf.set_style(StyleId::DEFAULT);
-                buf.print(Point::new(he as u16, 0), &visible[he..]);
+                buf.print(Point::new(sat_u16(he), 0), &visible[he..]);
                 return;
             }
         }
@@ -59,7 +60,7 @@ impl LeafContent for InputLine {
     }
 
     fn size_hint(&self) -> SizeHint {
-        let w = self.text.chars().count().max(20) as u16;
+        let w = sat_u16(self.text.chars().count().max(20));
         SizeHint::new(
             Size::new(1, 1),
             Size::new(w, 1),

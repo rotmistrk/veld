@@ -87,7 +87,10 @@ impl StackLayout {
         let mut remaining_min = total_min;
         for &m in mins {
             let alloc = if remaining_min > 0 {
-                ((m as u32) * (available as u32) / total_min).min(remaining) as u16
+                #[allow(clippy::cast_possible_truncation)]
+                {
+                    ((m as u32) * (available as u32) / total_min).min(remaining) as u16
+                }
             } else {
                 0
             };
@@ -118,14 +121,18 @@ impl StackLayout {
                 .map(|mx| (mx as u32).saturating_sub(mins[i] as u32))
                 .unwrap_or(u32::MAX);
             let add = share.min(max_add);
-            allocs[i] = mins[i].saturating_add(add as u16);
+            #[allow(clippy::cast_possible_truncation)]
+            let add_u16 = add as u16;
+            allocs[i] = mins[i].saturating_add(add_u16);
             remaining_surplus = remaining_surplus.saturating_sub(add);
             remaining_stretch = remaining_stretch.saturating_sub(sw);
         }
         if remaining_surplus > 0 {
             for i in (0..n).rev() {
                 if self.stretch_val(&hints[i]) > 0 && self.axis_max(&hints[i]).is_none() {
-                    allocs[i] = allocs[i].saturating_add(remaining_surplus.min(u16::MAX as u32) as u16);
+                    #[allow(clippy::cast_possible_truncation)]
+                    let extra = remaining_surplus.min(u16::MAX as u32) as u16;
+                    allocs[i] = allocs[i].saturating_add(extra);
                     break;
                 }
             }
@@ -178,7 +185,10 @@ impl Layout for StackLayout {
             return LayoutResult::new(Vec::new(), Vec::new());
         }
 
-        let total_gap = self.gap.saturating_mul(n.saturating_sub(1) as u16);
+        #[allow(clippy::cast_possible_truncation)]
+        let total_gap = self
+            .gap
+            .saturating_mul(n.saturating_sub(1).min(u16::MAX as usize) as u16);
         let container = self.axis(size);
         let cross_size = self.cross(size);
         let available = container.saturating_sub(total_gap);

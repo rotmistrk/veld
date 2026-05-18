@@ -6,6 +6,8 @@ use veld_core::geometry::{Point, Size};
 use veld_core::layout::{SizeHint, Stretch};
 use veld_core::leaf::LeafContent;
 
+use crate::sat_u16;
+
 /// Displays fixed text lines. Not focusable, ignores all events.
 pub struct StaticText {
     lines: Vec<String>,
@@ -30,7 +32,7 @@ impl StaticText {
 impl LeafContent for StaticText {
     fn draw(&mut self, buf: &mut dyn Drawable, _size: Size, _focused: bool) {
         for (i, line) in self.lines.iter().enumerate() {
-            buf.print(Point::new(0, i as u16), line);
+            buf.print(Point::new(0, sat_u16(i)), line);
         }
     }
 
@@ -39,8 +41,8 @@ impl LeafContent for StaticText {
     }
 
     fn size_hint(&self) -> SizeHint {
-        let w = self.lines.iter().map(|l| l.len() as u16).max().unwrap_or(0);
-        let h = self.lines.len() as u16;
+        let w = self.lines.iter().map(|l| sat_u16(l.len())).max().unwrap_or(0);
+        let h = sat_u16(self.lines.len());
         SizeHint::new(Size::new(w, h), Size::new(w, h), None, Stretch::new(1, 1))
     }
 

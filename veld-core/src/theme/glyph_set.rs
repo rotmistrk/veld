@@ -25,6 +25,7 @@ impl GlyphSet {
     }
 
     pub fn register(&mut self, glyph: Glyph) -> GlyphId {
+        #[allow(clippy::cast_possible_truncation)]
         let id = GlyphId(self.entries.len() as u16);
         self.entries.push(glyph);
         id
