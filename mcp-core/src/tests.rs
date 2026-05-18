@@ -147,4 +147,42 @@ mod tests {
         assert_eq!(mutations.len(), 2);
         assert!(rx.drain().is_empty());
     }
+
+    #[test]
+    fn listener_accepts_and_dispatches() {
+        use std::io::{BufRead, BufReader, Write};
+        use std::os::unix::net::UnixStream;
+
+        let (tx, _rx) = crate::session::mutation_channel();
+        let path = std::env::temp_dir().join(format!("veld-test-{}.sock", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+
+        let tools = crate::editor_tools::all_editor_tools();
+        crate::listener::start_listener(&path, tools, tx, "test", "0.1").unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(50));
+
+        let mut stream = UnixStream::connect(&path).unwrap();
+        stream
+            .set_read_timeout(Some(std::time::Duration::from_secs(2)))
+            .unwrap();
+
+        // Initialize
+        writeln!(
+            stream,
+            r#"{{"jsonrpc":"2.0","id":1,"method":"initialize","params":{{}}}}"#
+        )
+        .unwrap();
+        let mut reader = BufReader::new(stream.try_clone().unwrap());
+        let mut resp = String::new();
+        reader.read_line(&mut resp).unwrap();
+        assert!(resp.contains("protocolVersion"));
+
+        // tools/list
+        writeln!(stream, r#"{{"jsonrpc":"2.0","id":2,"method":"tools/list"}}"#).unwrap();
+        resp.clear();
+        reader.read_line(&mut resp).unwrap();
+        assert!(resp.contains("get_text"));
+
+        let _ = std::fs::remove_file(&path);
+    }
 }

@@ -11,6 +11,7 @@ pub mod bridge;
 pub mod dispatcher;
 pub mod editor_tools;
 pub mod jsonrpc;
+pub mod listener;
 pub mod protocol;
 pub mod session;
 pub mod tool;
