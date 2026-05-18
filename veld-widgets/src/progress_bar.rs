@@ -7,14 +7,7 @@ use veld_core::layout::SizeHint;
 use veld_core::leaf::LeafContent;
 use veld_core::style::{GlyphId, StyleId};
 
-/// Progress display mode.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum ProgressMode {
-    /// Known completion percentage (0.0–1.0).
-    Determinate,
-    /// Unknown duration — animated bouncing indicator.
-    Indeterminate,
-}
+use crate::progress_mode::ProgressMode;
 
 /// Single-row progress bar widget.
 pub struct ProgressBar {
@@ -71,20 +64,14 @@ impl LeafContent for ProgressBar {
 
         match self.mode {
             ProgressMode::Determinate => {
-                let filled = {
-                    let f = (self.progress * w as f32).clamp(0.0, w as f32);
-                    // SAFETY: clamped to [0, w] which fits u16
-                    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-                    {
-                        f as u16
-                    }
-                };
+                let filled = progress_cols(self.progress, w);
                 for col in 0..w {
-                    buf.set_style(if col < filled {
+                    let s = if col < filled {
                         StyleId::SELECTION
                     } else {
                         StyleId::DEFAULT
-                    });
+                    };
+                    buf.set_style(s);
                     buf.put_glyph(Point::new(col, 0), GlyphId::PROGRESS);
                 }
             }
@@ -93,11 +80,12 @@ impl LeafContent for ProgressBar {
                 let bar_w = 3.min(w);
                 for col in 0..w {
                     let in_bar = col >= pos && col < pos + bar_w;
-                    buf.set_style(if in_bar {
+                    let s = if in_bar {
                         StyleId::SELECTION
                     } else {
                         StyleId::DEFAULT
-                    });
+                    };
+                    buf.set_style(s);
                     buf.put_glyph(Point::new(col, 0), GlyphId::PROGRESS);
                 }
             }
@@ -111,8 +99,35 @@ impl LeafContent for ProgressBar {
     fn size_hint(&self) -> SizeHint {
         SizeHint::default()
     }
-
     fn options(&self) -> ViewOptions {
         ViewOptions::default()
     }
+}
+
+/// Convert progress [0.0, 1.0] to column count [0, w] using binary fraction.
+/// No float-to-integer casts — uses successive approximation.
+fn progress_cols(progress: f32, w: u16) -> u16 {
+    let pct = progress.clamp(0.0, 1.0);
+    if pct <= 0.0 {
+        return 0;
+    }
+    if pct >= 1.0 {
+        return w;
+    }
+    let w32 = u32::from(w);
+    let mut result = 0u32;
+    let mut frac = pct;
+    let mut weight = w32;
+    for _ in 0..16 {
+        weight /= 2;
+        if weight == 0 {
+            break;
+        }
+        frac *= 2.0;
+        if frac >= 1.0 {
+            frac -= 1.0;
+            result += weight;
+        }
+    }
+    u16::try_from(result.min(w32)).unwrap_or(w)
 }

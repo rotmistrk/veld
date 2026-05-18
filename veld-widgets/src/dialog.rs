@@ -1,6 +1,4 @@
 //! Dialog — modal dialog with message and buttons.
-//!
-//! Emits DialogResult via ParentHandle when a button is pressed or Esc.
 
 use veld_core::drawable::Drawable;
 use veld_core::event::{Event, HandleResult, KeyCode, ViewOptions};
@@ -10,15 +8,6 @@ use veld_core::leaf::LeafContent;
 use veld_core::style::{GlyphId, StyleId};
 
 use crate::sat_u16;
-
-/// Result emitted by Dialog through ParentHandle.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum DialogResult {
-    /// Button at index was pressed.
-    Button(usize),
-    /// Dialog was cancelled (Esc).
-    Cancelled,
-}
 
 /// Modal dialog with message and OK/Cancel buttons.
 pub struct Dialog {

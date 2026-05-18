@@ -1,27 +1,25 @@
 //! LSP message types — subset needed for editor integration.
-//!
-//! We don't implement the full LSP spec. Only what veld needs:
-//! - Initialize/Initialized
-//! - textDocument/didOpen, didChange, didClose
-//! - textDocument/publishDiagnostics (notification from server)
-//! - textDocument/completion (request/response)
-//! - textDocument/hover
-//! - textDocument/definition
 
 use serde::{Deserialize, Serialize};
 
 /// An LSP message received from the server.
 #[derive(Debug, Clone)]
 pub enum LspMessage {
-    /// Response to a request we sent.
+    /// Response to a client request.
     Response { id: i64, result: serde_json::Value },
-    /// Error response.
+    /// Error response to a client request.
     Error { id: i64, code: i32, message: String },
-    /// Notification (no id, no response expected).
+    /// Server-initiated notification (no id).
     Notification { method: String, params: serde_json::Value },
+    /// Server-initiated request (has id, needs response).
+    ServerRequest {
+        id: i64,
+        method: String,
+        params: serde_json::Value,
+    },
 }
 
-/// Diagnostic severity (matches LSP spec values).
+/// LSP diagnostic severity.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum DiagnosticSeverity {
     Error = 1,
@@ -30,37 +28,59 @@ pub enum DiagnosticSeverity {
     Hint = 4,
 }
 
-/// A position in a text document (0-indexed line and character).
+/// Position in a text document (0-indexed line and character).
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 pub struct Position {
     pub line: u32,
     pub character: u32,
 }
 
-/// A range in a text document.
+/// Range in a text document.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 pub struct Range {
     pub start: Position,
     pub end: Position,
 }
 
-/// A diagnostic (error/warning) from the language server.
+/// A diagnostic (error, warning, etc.) from the server.
 #[derive(Debug, Clone, Deserialize)]
 pub struct Diagnostic {
     pub range: Range,
-    #[serde(default)]
     pub severity: Option<u32>,
-    #[serde(default)]
     pub message: String,
-    #[serde(default)]
     pub source: Option<String>,
-    #[serde(default)]
     pub code: Option<serde_json::Value>,
 }
 
-/// publishDiagnostics notification params.
+/// Parameters for textDocument/publishDiagnostics notification.
 #[derive(Debug, Clone, Deserialize)]
 pub struct PublishDiagnosticsParams {
     pub uri: String,
     pub diagnostics: Vec<Diagnostic>,
+}
+
+/// A completion item from the server.
+#[derive(Debug, Clone, Deserialize)]
+pub struct CompletionItem {
+    pub label: String,
+    #[serde(default)]
+    pub detail: Option<String>,
+    #[serde(default)]
+    pub kind: Option<u32>,
+    #[serde(rename = "insertText")]
+    #[serde(default)]
+    pub insert_text: Option<String>,
+}
+
+/// Hover content from the server.
+#[derive(Debug, Clone, Deserialize)]
+pub struct HoverResult {
+    pub contents: serde_json::Value,
+}
+
+/// A location (file + range) from definition/references.
+#[derive(Debug, Clone, Deserialize)]
+pub struct Location {
+    pub uri: String,
+    pub range: Range,
 }

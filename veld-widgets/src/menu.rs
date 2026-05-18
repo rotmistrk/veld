@@ -7,39 +7,8 @@ use veld_core::layout::SizeHint;
 use veld_core::leaf::LeafContent;
 use veld_core::style::{GlyphId, StyleId};
 
+use crate::menu_item::MenuItem;
 use crate::sat_u16;
-
-/// A single menu item.
-pub struct MenuItem {
-    label: String,
-    id: u16,
-    enabled: bool,
-}
-
-impl MenuItem {
-    pub fn new(label: impl Into<String>, id: u16) -> Self {
-        Self {
-            label: label.into(),
-            id,
-            enabled: true,
-        }
-    }
-
-    pub fn disabled(mut self) -> Self {
-        self.enabled = false;
-        self
-    }
-
-    pub fn label(&self) -> &str {
-        &self.label
-    }
-    pub fn id(&self) -> u16 {
-        self.id
-    }
-    pub fn is_enabled(&self) -> bool {
-        self.enabled
-    }
-}
 
 /// Modal popup menu.
 pub struct Menu {
@@ -87,7 +56,7 @@ impl LeafContent for Menu {
             if row >= h - 1 {
                 break;
             }
-            let style = if !item.enabled {
+            let style = if !item.is_enabled() {
                 StyleId::INVISIBLE
             } else if i == self.cursor {
                 StyleId::SELECTION
@@ -96,7 +65,7 @@ impl LeafContent for Menu {
             };
             buf.set_style(style);
             buf.fill_rect(1, row as i16, w - 2, 1, ' ');
-            let vis: String = item.label.chars().take(inner_w).collect();
+            let vis: String = item.label().chars().take(inner_w).collect();
             buf.print(Point::new(2, row), &vis);
         }
     }
