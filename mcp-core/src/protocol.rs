@@ -19,6 +19,7 @@ pub struct ToolsCapability {
 
 /// Initialize request params.
 #[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct InitializeParams {
     #[serde(default)]
     pub protocol_version: String,
@@ -36,6 +37,7 @@ pub struct ClientInfo {
 
 /// Initialize response result.
 #[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct InitializeResult {
     pub protocol_version: String,
     pub capabilities: ServerCapabilities,
@@ -100,6 +102,27 @@ impl ToolCallResult {
                 text: s.to_owned(),
             }],
             is_error: true,
+        }
+    }
+
+    pub fn from_tool_result(r: &crate::tool::ToolResult) -> Self {
+        let content = r
+            .content()
+            .iter()
+            .map(|c| match c {
+                crate::tool::ToolContent::Text(s) => ContentItem {
+                    content_type: "text".to_owned(),
+                    text: s.clone(),
+                },
+                crate::tool::ToolContent::Image { data, mime_type } => ContentItem {
+                    content_type: format!("image/{mime_type}"),
+                    text: data.clone(),
+                },
+            })
+            .collect();
+        Self {
+            content,
+            is_error: r.is_error(),
         }
     }
 }

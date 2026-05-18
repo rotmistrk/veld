@@ -1,11 +1,18 @@
-//! mcp-core — Model Context Protocol types and tool definitions.
+//! mcp-core — Model Context Protocol for veld.
 //!
-//! Protocol types and tool registry only. Transport and dispatch are
-//! handled by the application's event loop (see veld-core Backend/Waker).
+//! Architecture (from duir/kairn pattern):
+//! - McpDispatcher: stateless request→response (no I/O, no threads)
+//! - McpSession/McpMutation: channel-based integration with event loop
+//! - Bridge: stdin/stdout ↔ Unix socket (separate process mode)
+//!
+//! The application owns threading and I/O. mcp-core provides protocol logic.
 
+pub mod bridge;
+pub mod dispatcher;
 pub mod editor_tools;
 pub mod jsonrpc;
 pub mod protocol;
+pub mod session;
 pub mod tool;
 
 #[cfg(test)]

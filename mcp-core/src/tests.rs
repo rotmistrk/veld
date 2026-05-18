@@ -98,4 +98,53 @@ mod tests {
             assert!(result.is_error());
         }
     }
+
+    #[test]
+    fn dispatcher_initialize() {
+        let mut d = crate::dispatcher::McpDispatcher::new("test", "0.1");
+        d.add_tools(all_editor_tools());
+        let req = r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}"#;
+        let resp = d.dispatch_raw(req).unwrap();
+        assert!(resp.contains("protocolVersion"));
+        assert!(resp.contains("test"));
+    }
+
+    #[test]
+    fn dispatcher_tools_list() {
+        let mut d = crate::dispatcher::McpDispatcher::new("test", "0.1");
+        d.add_tools(all_editor_tools());
+        let req = r#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#;
+        let resp = d.dispatch_raw(req).unwrap();
+        assert!(resp.contains("get_text"));
+        assert!(resp.contains("apply_edit"));
+    }
+
+    #[test]
+    fn dispatcher_tools_call() {
+        let mut d = crate::dispatcher::McpDispatcher::new("test", "0.1");
+        d.add_tools(all_editor_tools());
+        let req = r#"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"get_cursor","arguments":{}}}"#;
+        let resp = d.dispatch_raw(req).unwrap();
+        assert!(resp.contains("not connected"));
+    }
+
+    #[test]
+    fn dispatcher_unknown_method() {
+        let d = crate::dispatcher::McpDispatcher::new("test", "0.1");
+        let req = r#"{"jsonrpc":"2.0","id":4,"method":"foo/bar"}"#;
+        let resp = d.dispatch_raw(req).unwrap();
+        assert!(resp.contains("method not found"));
+    }
+
+    #[test]
+    fn mutation_channel_drain() {
+        let (tx, rx) = crate::session::mutation_channel();
+        tx.send(crate::session::McpMutation::SetCursor { line: 5, col: 3 })
+            .unwrap();
+        tx.send(crate::session::McpMutation::SetCursor { line: 10, col: 0 })
+            .unwrap();
+        let mutations = rx.drain();
+        assert_eq!(mutations.len(), 2);
+        assert!(rx.drain().is_empty());
+    }
 }
