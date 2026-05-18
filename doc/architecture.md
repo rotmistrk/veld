@@ -912,3 +912,189 @@ These give a "rounded solid rect" look when combined with `█` fill:
 However, terminal font support varies. The DROPDOWN_TL/TR/BL/BR GlyphIds
 use rounded box-drawing (`╭╮╰╯`) by default — more universally supported.
 App can override to quadrants if the font supports them.
+
+---
+
+## Background I/O Integration (Waker)
+
+Veld is a synchronous, single-threaded TUI. All state mutation happens on the
+main thread. Background I/O (MCP server, LSP client, file watchers) runs in
+separate threads and communicates with the main thread via channels.
+
+### The Problem
+
+`crossterm::event::poll()` blocks on stdin only. Background threads have no way
+to wake the event loop — they must wait for the next poll timeout (up to 50ms).
+
+### The Solution: Pipe-fd Waker (from kairn f4 / TXV)
+
+```
+┌─────────────────────────────────────────────────────────┐
+│  Backend::poll_event()                                   │
+│  libc::poll([stdin_fd, wake_pipe_read_fd], timeout)      │
+│                                                          │
+│  Returns when:                                           │
+│    • Terminal input available (stdin_fd ready)            │
+│    • Waker signaled (wake_pipe_read_fd ready)            │
+│    • Timeout expires                                     │
+└─────────────────────────────────────────────────────────┘
+```
+
+**Waker** is a `Clone + Send + Sync` handle holding the write-end of a pipe.
+Any background thread can call `waker.wake()` to write a single byte, which
+immediately unblocks `libc::poll()` on the main thread.
+
+```rust
+pub trait Waker: Send + Sync {
+    fn wake(&self);
+}
+```
+
+The concrete implementation lives in `veld-render` (backend layer) because it
+owns the poll loop. Both MCP and LSP hold `Arc<dyn Waker>` clones.
+
+---
+
+## MCP Integration (Model Context Protocol)
+
+Veld exposes editor operations as MCP tools so AI agents (kiro) can read/write
+code programmatically.
+
+### Architecture (from kairn f4)
+
+```
+┌─────────────────────────────────────────────────────────┐
+│  kiro / external agent (talks stdio JSON-RPC)            │
+└──────────────┬──────────────────────────────────────────┘
+               │ stdin/stdout
+┌──────────────▼──────────────────────────────────────────┐
+│  veld --mcp-connect  (bridge)                            │
+│  Validates VELD_MCP_SOCKET env var                       │
+│  Pipes stdin↔Unix socket (two io::copy threads)          │
+└──────────────┬──────────────────────────────────────────┘
+               │ Unix socket
+┌──────────────▼──────────────────────────────────────────┐
+│  Listener (background thread)                            │
+│  Accepts connections, spawns handler per client          │
+├─────────────────────────────────────────────────────────┤
+│  McpDispatcher (stateless, Arc-shared)                   │
+│  Parses line-delimited JSON-RPC, routes to tools         │
+├─────────────────────────────────────────────────────────┤
+│  Read tools → read from Arc<Mutex<Snapshot>>             │
+│  Write tools → McpCommandQueue::send(action)             │
+│    1. Push McpRequest (action + SyncSender reply)        │
+│    2. Call waker.wake()                                   │
+│    3. Block on reply (5s timeout)                        │
+└──────────────┬──────────────────────────────────────────┘
+               │ waker.wake() → pipe-fd
+┌──────────────▼──────────────────────────────────────────┐
+│  Main thread event loop                                  │
+│  poll() returns → drain McpCommandQueue                  │
+│  Execute action on editor state                          │
+│  Send reply via SyncSender                               │
+└─────────────────────────────────────────────────────────┘
+```
+
+### Key Components (mcp-core crate)
+
+| File | Role |
+|------|------|
+| `dispatcher.rs` | Stateless JSON-RPC dispatch (no I/O) |
+| `listener.rs` | Unix socket server, per-client threads |
+| `bridge.rs` | stdin↔socket proxy (`--mcp-connect` mode) |
+| `session.rs` | McpCommandQueue + Waker + McpAction + reply channel |
+| `editor_tools/` | Tool definitions with JSON schemas |
+| `agent_file.rs` | Generates/updates `.kiro/agents/veld.json` |
+| `socket_path.rs` | SHA256(project_root) → unique socket path |
+
+### Agent File (`.kiro/agents/veld.json`)
+
+Generated on startup. **Merges** into existing config (does not replace):
+- Adds `mcpServers.veld` entry with command/args/env
+- Preserves existing agent name, prompt, tools, other mcpServers
+
+```json
+{
+  "mcpServers": {
+    "veld": {
+      "command": "/path/to/veld",
+      "args": ["--mcp-connect"],
+      "env": {"VELD_MCP_SOCKET": "${VELD_MCP_SOCKET}"}
+    }
+  }
+}
+```
+
+### Socket Path
+
+`$XDG_RUNTIME_DIR/veld-{hash}.sock` where hash = first 8 hex chars of
+SHA256(canonical project root). Falls back to `/tmp` if XDG unset.
+
+### Environment Variable
+
+`VELD_MCP_SOCKET` is set via `std::env::set_var()` after the listener starts.
+Inherited by all child processes (shells, builds, LSP servers).
+
+---
+
+## LSP Integration (Language Server Protocol)
+
+Veld acts as an LSP **client** — it spawns language servers and communicates
+with them to provide diagnostics, completions, go-to-definition, etc.
+
+### Architecture
+
+```
+┌─────────────────────────────────────────────────────────┐
+│  Main thread event loop                                  │
+│  poll() returns → drain LspClient messages               │
+│  Dispatch: diagnostics → DiagnosticSet → decorations     │
+│            completions → Completer                        │
+│            hover → tooltip                                │
+└──────────────┬──────────────────────────────────────────┘
+               │ waker.wake() ← reader thread
+┌──────────────▼──────────────────────────────────────────┐
+│  LspClient (per language server)                         │
+├─────────────────────────────────────────────────────────┤
+│  Writer thread: mpsc::Receiver<Vec<u8>> → process stdin  │
+│  Reader thread: process stdout → parse Content-Length     │
+│                 → mpsc::Sender<LspMessage> + waker.wake()│
+│  Stderr thread: logs server errors                       │
+└──────────────┬──────────────────────────────────────────┘
+               │ stdin/stdout (Content-Length framed)
+┌──────────────▼──────────────────────────────────────────┐
+│  Language Server (rust-analyzer, tsserver, etc.)          │
+└─────────────────────────────────────────────────────────┘
+```
+
+### Key Differences from MCP
+
+| Aspect | MCP | LSP |
+|--------|-----|-----|
+| Direction | Veld is SERVER | Veld is CLIENT |
+| Framing | Line-delimited JSON | Content-Length headers |
+| Transport | Unix socket | stdin/stdout of child process |
+| Waker usage | Write tools wake immediately | All messages wake immediately |
+| Concurrency | Multi-client (per-connection threads) | One client per language |
+| State access | Snapshot (reads) + Queue (writes) | Direct on main thread |
+
+### Shared Infrastructure
+
+Both MCP and LSP use:
+- **Waker** (pipe-fd) for immediate event loop wake
+- **JSON-RPC 2.0** message types (Request, Response, Notification)
+- **Background threads** for I/O with channels to main thread
+- **serde_json::Value** for message payloads
+
+The JSON-RPC types in `mcp-core/src/jsonrpc.rs` are reusable by LSP.
+Content-Length framing is LSP-specific (in `veld-lsp`).
+
+### Components (veld-lsp crate)
+
+| File | Role |
+|------|------|
+| `client.rs` | Spawn server, manage reader/writer/stderr threads |
+| `framing.rs` | Content-Length encode/decode |
+| `messages.rs` | LSP-specific message types (Initialize, Diagnostics, etc.) |
+| `registry.rs` | Server lifecycle per language (Starting→Ready→Disabled) |
+| `config.rs` | Language→server command mapping |
