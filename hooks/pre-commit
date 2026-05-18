@@ -94,4 +94,41 @@ if [ -n "$UNWRAP_HITS" ]; then
     exit 1
 fi
 
+# 9. Function length: max 40 lines
+echo "  function length..."
+FN_VIOLATIONS=""
+for f in $(find veld-core/src veld-render/src veld-widgets/src veld-edit/src -name '*.rs' ! -path '*test*' 2>/dev/null); do
+    HITS=$(python3 -c "
+import re, sys
+lines = open('$f').readlines()
+depth = 0; fn_start = None; fn_name = ''
+for i, line in enumerate(lines):
+    s = line.strip()
+    if re.match(r'(pub(\(.*?\))?\s+)?fn\s+', s) and '{' in line:
+        fn_start = i; fn_name = s.split('{')[0].strip()[:60]; depth = 1; continue
+    if fn_start is not None:
+        depth += line.count('{') - line.count('}')
+        if depth <= 0:
+            length = i - fn_start + 1
+            if length > 40:
+                print(f'  $f:{fn_start+1}: {length} lines: {fn_name}')
+            fn_start = None
+" 2>/dev/null)
+    if [ -n "$HITS" ]; then
+        FN_VIOLATIONS="$FN_VIOLATIONS\n$HITS"
+    fi
+done
+if [ -n "$FN_VIOLATIONS" ]; then
+    echo -e "❌ Functions exceed 40 lines:$FN_VIOLATIONS"
+    exit 1
+fi
+
+# 10. No hardcoded box-drawing glyphs in view/widget code
+echo "  no hardcoded glyphs..."
+GLYPH_HITS=$(grep -rn '[│─┌┐└┘╭╮╰╯├┤┬┴┼═║╔╗╚╝╠╣╦╩╬]' veld-core/src veld-widgets/src --include='*.rs' | grep -v '_test\|#\[cfg(test)\]' || true)
+if [ -n "$GLYPH_HITS" ]; then
+    echo "$GLYPH_HITS" | head -10
+    echo "⚠️  Hardcoded glyphs found (will block after GlyphSet is built)"
+fi
+
 echo "✅ All checks passed"
