@@ -7,6 +7,8 @@ pub mod backend;
 pub mod buffer;
 pub mod cell;
 pub mod close_result;
+pub mod completer;
+pub mod completion;
 pub mod compositable;
 pub mod drawable;
 pub mod event;

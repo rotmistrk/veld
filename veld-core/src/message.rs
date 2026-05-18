@@ -29,6 +29,18 @@ impl Message {
         }
     }
 
+    pub fn info(origin: &'static str, text: impl Into<String>) -> Self {
+        Self::new(MsgLevel::Info, origin, text)
+    }
+
+    pub fn warn(origin: &'static str, text: impl Into<String>) -> Self {
+        Self::new(MsgLevel::Warn, origin, text)
+    }
+
+    pub fn error(origin: &'static str, text: impl Into<String>) -> Self {
+        Self::new(MsgLevel::Error, origin, text)
+    }
+
     pub fn level(&self) -> MsgLevel {
         self.level
     }

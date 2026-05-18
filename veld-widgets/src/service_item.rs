@@ -1,116 +1,91 @@
-//! ServiceItem — status indicator with spinner/progress for background services.
+//! ServiceItem — background service status indicator with spinner.
 
-use veld_core::event::Event;
-use veld_core::style::StyleId;
+use veld_core::drawable::Drawable;
+use veld_core::event::{Event, HandleResult, ViewOptions};
+use veld_core::geometry::{Point, Size};
+use veld_core::layout::{SizeHint, Stretch};
+use veld_core::leaf::LeafContent;
 
-use crate::gravity::Gravity;
+use crate::sat_u16;
 use crate::service_state::ServiceState;
-use crate::status_action::StatusAction;
-use crate::status_item::StatusItem;
+use crate::status_item_content::StatusItemContent;
 
-/// Displays service status with spinner/progress.
-/// After a configurable threshold, shows elapsed time next to the spinner.
+/// Status indicator for a background service (LSP, build, etc.).
 pub struct ServiceItem {
     name: String,
     state: ServiceState,
-    gravity: Gravity,
-    tick_counter: u8,
-    elapsed_ticks: u32,
-    elapsed_threshold: u32,
-    cached_label: String,
+    spinner_frame: u8,
+    elapsed_secs: u16,
+    threshold_secs: u16,
 }
-
-const SPINNER_FRAMES: &[char] = &['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
-const DEFAULT_THRESHOLD_TICKS: u32 = 10;
 
 impl ServiceItem {
     pub fn new(name: impl Into<String>) -> Self {
         Self {
             name: name.into(),
             state: ServiceState::Idle,
-            gravity: Gravity::Right,
-            tick_counter: 0,
-            elapsed_ticks: 0,
-            elapsed_threshold: DEFAULT_THRESHOLD_TICKS,
-            cached_label: String::new(),
+            spinner_frame: 0,
+            elapsed_secs: 0,
+            threshold_secs: 3,
         }
-    }
-
-    pub fn gravity(mut self, g: Gravity) -> Self {
-        self.gravity = g;
-        self
-    }
-
-    /// Set the tick count after which elapsed time is shown (default: 10).
-    pub fn elapsed_after(mut self, ticks: u32) -> Self {
-        self.elapsed_threshold = ticks;
-        self
     }
 
     pub fn set_state(&mut self, state: ServiceState) {
         self.state = state;
-        self.elapsed_ticks = 0;
-        self.refresh_label();
-    }
-
-    pub fn state(&self) -> ServiceState {
-        self.state
-    }
-
-    fn refresh_label(&mut self) {
-        self.cached_label = match self.state {
-            ServiceState::Idle => String::new(),
-            ServiceState::Starting => self.format_starting(),
-            ServiceState::Ready => format!("{} ✓", self.name),
-            ServiceState::Error => format!("{} ✗", self.name),
-            ServiceState::Progress(pct) => format!("{} {}%", self.name, pct.min(100)),
-        };
-    }
-
-    fn format_starting(&self) -> String {
-        let idx = self.tick_counter as usize % SPINNER_FRAMES.len();
-        let frame = SPINNER_FRAMES[idx];
-        if self.elapsed_ticks < self.elapsed_threshold {
-            format!("{} {}", self.name, frame)
-        } else {
-            let elapsed = format_elapsed(self.elapsed_ticks);
-            format!("{} {} {}", self.name, frame, elapsed)
+        if matches!(state, ServiceState::Starting) {
+            self.elapsed_secs = 0;
+            self.spinner_frame = 0;
         }
     }
-}
 
-fn format_elapsed(ticks: u32) -> String {
-    if ticks < 60 {
-        format!("{}s", ticks)
-    } else {
-        format!("{}m", ticks / 60)
-    }
-}
-
-impl StatusItem for ServiceItem {
-    fn label(&self) -> &str {
-        &self.cached_label
-    }
-    fn gravity(&self) -> Gravity {
-        self.gravity
-    }
-
-    fn style_id(&self) -> StyleId {
+    fn label(&self) -> String {
         match self.state {
-            ServiceState::Error => StyleId(3),
-            _ => StyleId::DEFAULT,
-        }
-    }
-
-    fn handle_event(&mut self, _event: &Event) -> StatusAction {
-        StatusAction::Ignored
-    }
-
-    fn tick(&mut self) {
-        if self.state == ServiceState::Starting {
-            self.tick_counter = self.tick_counter.wrapping_add(1);
-            self.elapsed_ticks = self.elapsed_ticks.saturating_add(1);
-            self.refresh_label();
+            ServiceState::Idle => String::new(),
+            ServiceState::Starting => {
+                let frames = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
+                let ch = frames[self.spinner_frame as usize % frames.len()];
+                if self.elapsed_secs >= self.threshold_secs {
+                    format!("{ch} {} {}s", self.name, self.elapsed_secs)
+                } else {
+                    format!("{ch} {}", self.name)
+                }
+            }
+            ServiceState::Ready => format!("✓ {}", self.name),
+            ServiceState::Error => format!("✗ {}", self.name),
+            ServiceState::Progress(pct) => format!("{} {}%", self.name, pct),
         }
     }
 }
+
+impl LeafContent for ServiceItem {
+    fn draw(&mut self, buf: &mut dyn Drawable, _size: Size, _focused: bool) {
+        let text = self.label();
+        if !text.is_empty() {
+            buf.print(Point::new(0, 0), &text);
+        }
+    }
+
+    fn handle_event(&mut self, event: &Event) -> HandleResult {
+        if matches!(event, Event::Tick) && matches!(self.state, ServiceState::Starting) {
+            self.spinner_frame = self.spinner_frame.wrapping_add(1);
+            self.elapsed_secs += 1;
+        }
+        HandleResult::Ignored
+    }
+
+    fn size_hint(&self) -> SizeHint {
+        let w = sat_u16(self.label().len());
+        SizeHint::new(
+            Size::new(w, 1),
+            Size::new(w, 1),
+            Some(Size::new(w, 1)),
+            Stretch::default(),
+        )
+    }
+
+    fn options(&self) -> ViewOptions {
+        ViewOptions::new(false, false, false, false)
+    }
+}
+
+impl StatusItemContent for ServiceItem {}

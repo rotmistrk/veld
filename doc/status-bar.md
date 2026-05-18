@@ -2,205 +2,299 @@
 
 ## Architecture
 
-StatusBar is a `LeafContent` that owns a flat list of `StatusItem` trait objects.
-One item at a time may be **exclusive** (takes over the full bar width for input).
+StatusBar is a `GroupCore<StatusBarChrome>` — a horizontal group of child Views.
+Each item is a `Leaf<SomeItem>` (LeafContent impl). Items participate in normal
+GroupCore dispatch — no custom event routing needed.
 
 ```
-StatusBar (LeafContent)
-├── items: Vec<Box<dyn StatusItem>>
-├── exclusive: Option<usize>
-└── toast: Option<Toast>          // floating message above bar
+StatusBar (GroupCore<StatusBarChrome>)
+│ Layout: StatusBarLayout (horizontal, gravity-aware)
+│ Chrome: StatusBarChrome (bg fill, separator glyphs)
+│
+├── KeyLabelItem (preprocess=true, visible or zero-width)
+├── KeyLabelItem (preprocess=true, zero-width = hidden hotkey)
+├── PrefixItem (can go modal for key sequences)
+├── CommandItem (can go modal for M-x input)
+├── ConfirmItem (can go modal for y/n prompt)
+├── MessageItem (right-aligned, auto-clear)
+├── ContextItem (right-aligned, updates from events)
+├── ServiceItem (right-aligned, spinner/status)
+├── ClockItem (right-aligned, tick-driven)
+└── BranchItem (right-aligned, git branch)
 ```
 
-## Core Trait
+## Key Design Decisions
+
+### Items are Views (LeafContent impls)
+
+No `StatusItem` trait needed. Each item is a standard LeafContent that:
+- `draw()` renders its label (or nothing if hidden)
+- `handle_event()` handles its keys/commands
+- `size_hint()` reports its width (0 = invisible but still dispatched)
+- `options()` declares preprocess/modal as needed
+
+### Gravity via Layout
+
+StatusBarLayout arranges children:
+- Left-gravity items pack from x=0 rightward
+- Right-gravity items pack from x=width leftward
+- Items declare gravity through a marker (layout reads from size_hint or a trait)
+
+### Exclusive Mode = Modal
+
+When CommandItem or PrefixItem activates:
+- It sets `options().modal = true` (or emits a command to request modal)
+- GroupCore's dispatch routes all events to the modal child
+- The item draws across the full bar width (its size expands)
+- On deactivate: modal cleared, size returns to normal
+
+### Hidden Hotkeys = Zero-Width Preprocess Items
+
+A KeyLabelItem with no visible label:
+- `size_hint()` returns width=0
+- `draw()` does nothing
+- `options().preprocess = true` — sees all events before focused child
+- Handles its key, emits command via ParentHandle
+
+### No Custom StatusAction Enum
+
+Items communicate through standard mechanisms:
+- `HandleResult::Consumed` — event handled
+- `ParentHandle::put_event(Event::Command { id, data })` — emit command
+- Modal flag — request exclusive input
+
+## StatusBarLayout
+
+Custom layout that understands gravity:
 
 ```rust
-trait StatusItem: Send {
-    /// Current display text. Empty string = hidden.
-    fn label(&self) -> &str;
-
-    /// Configured alignment (set by developer, not item type).
-    fn gravity(&self) -> Gravity;
-
-    /// Style for this item's label.
-    fn style_id(&self) -> StyleId { StyleId::DEFAULT }
-
-    /// Handle an event. Returns action to take.
-    fn handle_event(&mut self, event: &Event) -> StatusAction;
-
-    /// Periodic update (clock, spinner, timeout).
-    fn tick(&mut self) {}
-
-    /// Whether this item is currently in exclusive mode.
-    fn is_exclusive(&self) -> bool { false }
-
-    /// Draw exclusive content (full bar width). Only called when exclusive.
-    fn draw_exclusive(&self, buf: &mut dyn Drawable, width: u16) {}
+pub struct StatusBarLayout {
+    gravities: Vec<Gravity>,  // per-child gravity assignment
 }
-```
 
-## StatusAction
-
-```rust
-enum StatusAction {
-    Ignored,
-    Consumed,
-    Emit(CommandId, Option<Box<dyn Any + Send>>),
-    Activate,     // request exclusive mode
-    Deactivate,   // release exclusive mode
-}
-```
-
-## Gravity
-
-```rust
 enum Gravity { Left, Right }
 ```
 
-Set by the developer at construction time. Any item type can be left or right.
+Layout algorithm:
+1. Collect size_hint().preferred.w from each child
+2. Left items: assign origins left-to-right (x=0, x+=w1, x+=w2, ...)
+3. Right items: assign origins right-to-left (x=total_w-w_last, ...)
+4. If overlap: truncate right items (left has priority)
+
+## StatusBarChrome
+
+Minimal chrome — fills background with status bar style:
+
+```rust
+pub struct StatusBarChrome;
+
+impl GroupChrome for StatusBarChrome {
+    fn draw(&mut self, buf: &mut dyn Drawable, size: Size, _slots: &[ChildSlot], _focused: usize) {
+        buf.set_style(StyleId::STATUS_BAR);
+        buf.fill_rect(0, 0, size.w(), 1, ' ');
+    }
+}
+```
 
 ## Framework-Provided Items
 
 ### KeyLabelItem
+
 Key → command binding with optional visible label.
 
 ```rust
-KeyLabelItem::new(key, command, "F1:Help").gravity(Gravity::Left)
-KeyLabelItem::hidden(key, command)  // no label, just binding
-KeyLabelItem::with_data(key, command, data)  // carries payload
+KeyLabelItem::new(key, command, "F1:Help")   // visible, left
+KeyLabelItem::hidden(key, command)            // zero-width, preprocess
+KeyLabelItem::with_data(key, command, data)   // carries payload
 ```
 
+- Visible: draws label, handles its key
+- Hidden: zero-width, preprocess=true, handles key silently
+
 ### PrefixItem
-Key sequence hierarchy. On prefix key press → goes exclusive, shows sub-bindings.
-Sub-bindings are navigable with arrows/tab and scrollable if they overflow.
+
+Key sequence hierarchy. On prefix key → goes modal, shows sub-bindings.
 
 ```rust
 PrefixItem::new(ctrl('x'))
     .bind('2', CM_SPLIT, "split")
     .bind('3', CM_VSPLIT, "vsplit")
     .bind('o', CM_OTHER, "other")
-    .nest('4', PrefixItem::new_sub()    // nested prefix
-        .bind('f', CM_OPEN_OTHER, "open-other")
-        .bind('b', CM_BUF_OTHER, "buf-other"))
-    .gravity(Gravity::Left)
-```
-
-Display when exclusive:
-```
-C-x: [2:split] [3:vsplit] [o:other] [4:→] [0:close]
-      ^^^^^^^^ highlighted = cursor position (arrow/tab navigable)
+    .nest('4', PrefixItem::new_sub()
+        .bind('f', CM_OPEN_OTHER, "open-other"))
 ```
 
 Behavior:
-- Prefix key activates exclusive mode
-- Shows all sub-bindings as selectable labels
-- Arrow keys / Tab move highlight
-- Typing the key directly fires the command (no need to navigate)
-- Enter fires highlighted command
-- Esc / timeout deactivates
-- Nested prefix: selecting `4:→` enters next level
+- Prefix key activates → requests modal, expands to full width
+- Shows: `C-x: [2:split] [3:vsplit] [o:other] [4:→]`
+- Arrow/Tab navigates highlight
+- Typing key directly fires command (no need to navigate)
+- Enter fires highlighted, Esc/timeout deactivates
+- Nested: selecting `4:→` enters next level
 - Scrollable if bindings exceed bar width
 
 ### CommandItem (M-x palette)
-Exclusive input line with completion.
+
+Modal input line with completion.
 
 ```rust
 CommandItem::new(&[alt('x')], CM_EXECUTE)
     .label("M-x")
     .completer(completer)
-    .gravity(Gravity::Left)
 ```
 
+- Dormant: shows "M-x" label (or nothing)
+- Active: goes modal, expands to full width, shows input with cursor
+- Completion popup rendered as overlay above (by Program, not StatusBar)
+- Enter → emits CM_EXECUTE with input text, deactivates
+- Esc → deactivates
+
 ### ConfirmItem
-Exclusive yes/no prompt.
+
+Modal yes/no prompt.
 
 ```rust
 ConfirmItem::new(CM_CONFIRM, CM_CONFIRM_RESPONSE)
 ```
 
-Activated by receiving CM_CONFIRM event. Shows prompt, waits for y/n/Esc.
+- Dormant: invisible (zero-width)
+- Activated by receiving CM_CONFIRM command (payload = prompt text)
+- Shows: `Save changes? [y/n]`
+- y/n/Esc → emits CM_CONFIRM_RESPONSE with char, deactivates
 
 ### MessageItem
-Flash message with configurable timeout.
+
+Flash message with timeout and toast coordination.
 
 ```rust
-MessageItem::new(5)  // 5 second timeout
-    .gravity(Gravity::Right)
+MessageItem::new(timeout_ticks)
+    .with_toast_sink(sink)
 ```
 
-Receives CM_MESSAGE events, displays text, auto-clears after timeout.
+- Receives messages via Directed event
+- Shows latest message, auto-clears after timeout
+- On displacement (new message while showing): old → toast_sink
+- On TTL expiry: expired message → toast_sink (dedup mode)
 
 ### ClockItem
+
 Time display, updates on tick.
 
 ```rust
-ClockItem::new(60)  // update every 60 ticks
-    .gravity(Gravity::Right)
+ClockItem::new(interval_ticks)
 ```
 
+- Tick-driven: updates label every N ticks
+- Right-aligned
+
 ### ContextItem
-Generic label that updates from directed events.
+
+Generic label updated from Directed events.
 
 ```rust
 ContextItem::new("Ln 1, Col 1")
-    .on_event::<CursorPos>(|pos| format!("Ln {}, Col {}", pos.line, pos.col))
-    .gravity(Gravity::Right)
 ```
 
+- Receives typed Directed events, updates label via closure/handler
+- Right-aligned
+- App defines what events update it
+
 ### ServiceItem
-Status indicator with spinner/progress for background services.
+
+Background service status with spinner.
 
 ```rust
 ServiceItem::new("LSP")
-    .gravity(Gravity::Right)
 ```
 
-States: idle (hidden), starting (spinner glyph), ready (✓), error (✗), progress (%).
-Spinner uses `GlyphId::SPINNER` which resolves to `Glyph::Seq` (animated).
+States: idle (hidden), starting (spinner), ready (✓), error (✗), progress (%).
+Spinner uses GlyphId::SPINNER (Glyph::Seq, animated on tick).
 
-## Toast
+### BranchItem
 
-Floating message that appears above the status bar. Configurable:
+Git branch indicator.
 
 ```rust
-struct Toast {
-    message: String,
-    style_id: StyleId,
-    timeout_ticks: u16,
-    remaining: u16,
-    position: ToastPosition,  // Above status bar, or top-right
-}
+BranchItem::new(root_dir)
 ```
 
-StatusBar draws toast as an overlay row above itself when active.
-Triggered by `CM_TOAST` event with payload.
+- Reads current branch from .git/HEAD
+- Updates on file watch or periodic check
+- Right-aligned
 
-## Layout
+## Toast (Program-Level, Not StatusBar)
 
-Normal mode:
-```
-[left1] [left2] [left3]          [right3] [right2] [right1]
-```
+Toast is an overlay View owned by **Program**, not StatusBar.
 
-Exclusive mode (e.g., PrefixItem active):
 ```
-C-x: [2:split] [3:vsplit] [o:other] [4:→] [0:close]
-```
-
-Exclusive mode (CommandItem active):
-```
-M-x: compile█                    (completion popup above)
+Program
+├── Desktop
+├── StatusBar
+└── Toast (overlay, z-order above Desktop, non-focusable)
 ```
 
-## Event Flow
+### Positioning
 
-1. StatusBar receives event
-2. If exclusive item exists → route only to that item
-3. Otherwise → iterate all items, first Consumed wins
-4. ActiveOnly items (hidden hotkeys) checked even when another item consumed visually
-5. StatusAction::Emit → StatusBar emits command via ParentHandle
-6. StatusAction::Activate → set exclusive
-7. StatusAction::Deactivate → clear exclusive
+Program's layout handles toast placement:
+- Layout knows StatusBar's position (slot geometry)
+- Toast placed adjacent: above if StatusBar is at bottom, below if at top
+- No item or widget needs positioning knowledge
+- Width: content-dependent or full screen width
+- Height: 1-3 lines (accumulates recent messages)
+
+### Lifecycle
+
+1. MessageItem emits `CM_SHOW_TOAST` (payload = message) via ParentHandle
+2. Command bubbles up to Program
+3. ProgramChrome inserts/updates Toast overlay child
+4. Program's layout positions it adjacent to StatusBar
+5. Toast auto-dismisses per-message after TTL (~minutes)
+6. Hotkey (invisible status item) emits `CM_DISMISS_TOAST` → Program removes overlay
+7. Hotkey emits `CM_SHOW_MESSAGES` → app opens Messages window
+
+### Behavior
+
+- Non-focusable (does not steal focus)
+- Auto-dismisses per-message after TTL (~minutes)
+- Hotkey to dismiss all (handled by invisible status item → Program)
+- Hotkey to open Messages window (app command)
+
+### Message Flow
+
+```
+Message produced
+    → MessageRingBuffer (bounded, stores all)
+    → Broadcast to sinks:
+        1. MessageItem: shows latest, TTL ~3s
+        2. Toast: receives displaced/expired messages
+        3. Messages window (if open): full list
+
+MessageItem logic:
+    if empty → show message (no toast needed)
+    if showing → old message → toast_sink, new → display
+    on TTL expiry → expired → toast_sink (dedup mode)
+```
+
+Dedup mode (default): toast only shows messages that disappeared from
+MessageItem. Avoids showing same text in two places simultaneously.
+
+## StatusBar Position
+
+StatusBar position is configurable — not hardcoded to bottom:
+
+```rust
+pub enum StatusPosition { Top, Bottom }
+```
+
+ProgramChrome's layout respects this setting. Toast positioning adapts
+accordingly (always adjacent to StatusBar).
+
+## Tick
+
+StatusBar receives periodic tick events (from Program's event loop).
+GroupCore dispatches tick to all children. Items that need periodic
+updates (ClockItem, ServiceItem spinner, MessageItem TTL) handle it
+in their `handle_event()`.
 
 ## GlyphIds Used
 
@@ -208,5 +302,5 @@ M-x: compile█                    (completion popup above)
 |---------|---------|
 | SPINNER | Animated service indicator (Glyph::Seq) |
 | PROGRESS | Progress bar fill character |
-| PREFIX_ARROW | "→" indicator for nested prefix |
-| SEPARATOR | Item separator (thin vertical or space) |
+| PREFIX_ARROW | "→" for nested prefix |
+| SEPARATOR | Item separator (optional) |

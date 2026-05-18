@@ -1,5 +1,6 @@
+//! Completable implementation for InputLine.
+
 use crate::completable::Completable;
-use crate::completion::Completion;
 
 use super::InputLine;
 
@@ -68,8 +69,12 @@ impl Completable for InputLine {
         !self.completion_candidates.is_empty()
     }
 
-    fn completions(&self) -> &[Completion] {
-        &self.completion_candidates
+    fn completion_count(&self) -> usize {
+        self.completion_candidates.len()
+    }
+
+    fn completion_display(&self, index: usize) -> &str {
+        self.completion_candidates.get(index).map(|c| c.display()).unwrap_or("")
     }
 
     fn selected_completion(&self) -> Option<usize> {

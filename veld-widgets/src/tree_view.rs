@@ -1,12 +1,13 @@
+//! TreeView — tree widget with expand/collapse, backed by TreeItemSource.
+
 use veld_core::drawable::Drawable;
 use veld_core::event::{Event, HandleResult, KeyCode, KeyEvent, ViewOptions};
 use veld_core::geometry::{Point, Size};
 use veld_core::layout::{SizeHint, Stretch};
 use veld_core::leaf::LeafContent;
-
-/// Compat alias: TXV's TreeData → Veld's TreeItemSource.
-pub use crate::tree_item_source::TreeItemSource as TreeData;
 use veld_core::style::StyleId;
+
+pub use crate::tree_item_source::TreeItemSource as TreeData;
 
 use crate::expandable::Expandable;
 use crate::sat_u16;
@@ -35,7 +36,7 @@ impl TreeView {
     }
 
     pub fn set_selected(&mut self, index: usize) {
-        let len = self.source.len();
+        let len = self.source.visible_count();
         self.selected = if len == 0 {
             0
         } else {
@@ -52,6 +53,10 @@ impl TreeView {
         self.source.as_ref()
     }
 
+    pub fn source_mut(&mut self) -> &mut dyn TreeItemSource {
+        self.source.as_mut()
+    }
+
     pub fn set_height(&mut self, h: u16) {
         self.height = h;
     }
@@ -65,7 +70,7 @@ impl TreeView {
     }
 
     fn clamp_selected(&mut self) {
-        let len = self.source.len();
+        let len = self.source.visible_count();
         if len == 0 {
             self.selected = 0;
         } else if self.selected >= len {
@@ -74,7 +79,7 @@ impl TreeView {
     }
 
     fn handle_key(&mut self, key: &KeyEvent) -> HandleResult {
-        let len = self.source.len();
+        let len = self.source.visible_count();
         if len == 0 {
             return HandleResult::Ignored;
         }
@@ -91,17 +96,14 @@ impl TreeView {
                 self.clamp_selected();
             }
             KeyCode::Right => {
-                let node = self.source.node(self.selected);
-                if node.has_children() && !node.expanded() {
+                if self.source.is_expandable(self.selected) && !self.source.is_expanded(self.selected) {
                     self.source.expand(self.selected);
                 } else if self.selected + 1 < len {
-                    // Move to first child (next node)
                     self.selected += 1;
                 }
             }
             KeyCode::Left => {
-                let node = self.source.node(self.selected);
-                if node.has_children() && node.expanded() {
+                if self.source.is_expandable(self.selected) && self.source.is_expanded(self.selected) {
                     self.source.collapse(self.selected);
                     self.clamp_selected();
                 } else if let Some(parent) = self.source.parent_of(self.selected) {
@@ -117,7 +119,7 @@ impl TreeView {
 
 impl Expandable for TreeView {
     fn is_expanded(&self, index: usize) -> bool {
-        self.source.node(index).expanded()
+        self.source.is_expanded(index)
     }
 
     fn toggle(&mut self, index: usize) {
@@ -135,27 +137,26 @@ impl Expandable for TreeView {
     }
 
     fn depth(&self, index: usize) -> u16 {
-        self.source.node(index).depth()
+        sat_u16(self.source.depth(index))
     }
 
     fn has_children(&self, index: usize) -> bool {
-        self.source.node(index).has_children()
+        self.source.is_expandable(index)
     }
 }
 
 impl LeafContent for TreeView {
     fn draw(&mut self, buf: &mut dyn Drawable, size: Size, _focused: bool) {
         self.height = size.h();
-        let visible_count = self.height as usize;
-        for i in 0..visible_count {
+        let visible_rows = self.height as usize;
+        for i in 0..visible_rows {
             let vi = self.scroll_offset + i;
-            if vi >= self.source.len() {
+            if vi >= self.source.visible_count() {
                 break;
             }
-            let node = self.source.node(vi);
-            let indent = node.depth() as usize * 2;
-            let indicator = if node.has_children() {
-                if node.expanded() {
+            let indent = self.source.depth(vi) * 2;
+            let indicator = if self.source.is_expandable(vi) {
+                if self.source.is_expanded(vi) {
                     "▼"
                 } else {
                     "▶"
@@ -163,7 +164,8 @@ impl LeafContent for TreeView {
             } else {
                 " "
             };
-            let line = format!("{:indent$}{} {}", "", indicator, node.label(), indent = indent);
+            let label = self.source.label(vi);
+            let line = format!("{:indent$}{} {}", "", indicator, label, indent = indent);
             if vi == self.selected {
                 buf.set_style(StyleId::SELECTION);
             } else {
@@ -181,7 +183,7 @@ impl LeafContent for TreeView {
     }
 
     fn size_hint(&self) -> SizeHint {
-        let h = sat_u16(self.source.len()).clamp(1, 20);
+        let h = sat_u16(self.source.visible_count()).clamp(1, 20);
         SizeHint::new(Size::new(1, 1), Size::new(40, h), None, Stretch::new(1, 1))
     }
 

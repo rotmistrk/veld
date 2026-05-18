@@ -16,7 +16,8 @@ impl Region {
         }
     }
 
-    pub fn subtract(&mut self, occluder: Rect) {
+    #[allow(dead_code)] // Used by compositing (not yet wired)
+    pub(crate) fn subtract(&mut self, occluder: Rect) {
         let mut result = Vec::new();
         for r in &self.rects {
             result.extend(rect_subtract(*r, occluder));
@@ -24,7 +25,8 @@ impl Region {
         self.rects = result;
     }
 
-    pub fn clip(&mut self, boundary: Rect) {
+    #[allow(dead_code)] // Used by compositing (not yet wired)
+    pub(crate) fn clip(&mut self, boundary: Rect) {
         self.rects.retain_mut(|r| {
             if let Some(clipped) = r.intersect(boundary) {
                 *r = clipped;

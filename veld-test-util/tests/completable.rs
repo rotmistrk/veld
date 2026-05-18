@@ -69,9 +69,9 @@ fn complete_triggers_completer() {
     type_str(&mut input, "he");
     let _ = input.handle_event(&key(KeyCode::Tab));
     assert!(input.is_completing());
-    assert_eq!(input.completions().len(), 2);
-    assert_eq!(input.completions()[0].text(), "hello");
-    assert_eq!(input.completions()[1].text(), "help");
+    assert_eq!(input.completion_count(), 2);
+    assert_eq!(input.completion_display(0), "hello");
+    assert_eq!(input.completion_display(1), "help");
 }
 
 #[test]
@@ -103,7 +103,7 @@ fn accept_replaces_token() {
     let mut input = InputLine::new().with_completer(Box::new(completer));
     type_str(&mut input, "git com");
     let _ = input.handle_event(&key(KeyCode::Tab));
-    assert_eq!(input.completions()[0].text(), "commit");
+    assert_eq!(input.completion_display(0), "commit");
 
     let _ = input.handle_event(&key(KeyCode::Enter));
     assert_eq!(input.text(), "git commit");

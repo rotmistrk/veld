@@ -81,13 +81,13 @@ fn tree_table_renders_extra_columns() {
 fn tree_table_expand_collapse() {
     let mut tv = TreeTableView::new(make_source(), &["Name", "Size", "Type"], &[12, 5, 5]);
     tv.set_height(6);
-    assert_eq!(tv.source().len(), 2); // Root1, Root2
-                                      // Expand Root1
+    assert_eq!(tv.source().visible_count(), 2); // Root1, Root2
+                                                // Expand Root1
     let _ = tv.handle_event(&key(KeyCode::Enter));
-    assert_eq!(tv.source().len(), 4);
+    assert_eq!(tv.source().visible_count(), 4);
     // Collapse Root1
     let _ = tv.handle_event(&key(KeyCode::Enter));
-    assert_eq!(tv.source().len(), 2);
+    assert_eq!(tv.source().visible_count(), 2);
 }
 
 #[test]

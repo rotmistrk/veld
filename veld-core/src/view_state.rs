@@ -117,3 +117,9 @@ impl ViewState {
         self.parent = None;
     }
 }
+
+impl Default for ViewState {
+    fn default() -> Self {
+        Self::new(ViewOptions::focusable())
+    }
+}

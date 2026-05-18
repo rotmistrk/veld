@@ -1,4 +1,4 @@
-use crate::completion::Completion;
+//! Completable — completion capability for text input widgets.
 
 /// Completion capability for text editors.
 pub trait Completable {
@@ -14,8 +14,10 @@ pub trait Completable {
     fn dismiss_completions(&mut self);
     /// Whether completions are currently showing.
     fn is_completing(&self) -> bool;
-    /// Current completion candidates.
-    fn completions(&self) -> &[Completion];
+    /// Number of current completion candidates.
+    fn completion_count(&self) -> usize;
+    /// Display text for completion at index.
+    fn completion_display(&self, index: usize) -> &str;
     /// Index of currently highlighted candidate (None if none highlighted).
     fn selected_completion(&self) -> Option<usize>;
 }

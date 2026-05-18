@@ -6,6 +6,8 @@
 pub use crate::buffer::Buffer;
 pub use crate::cell::Cell;
 pub use crate::close_result::CloseResult;
+pub use crate::completer::Completer;
+pub use crate::completion::Completion;
 pub use crate::event::{
     Event, HandleResult, KeyCode, KeyEvent, KeyMod, MouseAction, MouseButton, MouseEvent, ParentHandle, ViewId,
     ViewOptions,

@@ -1,11 +1,10 @@
+//! TreeTableView — tree + columns with expand/collapse and sort.
+
 use veld_core::drawable::Drawable;
 use veld_core::event::{Event, HandleResult, KeyCode, KeyEvent, ViewOptions};
 use veld_core::geometry::{Point, Size};
 use veld_core::layout::{SizeHint, Stretch};
 use veld_core::leaf::LeafContent;
-
-/// Column separator character. See table_view.rs for rationale.
-const COL_SEP: char = '\u{2502}';
 use veld_core::style::StyleId;
 
 use crate::columnar::Columnar;
@@ -14,12 +13,15 @@ use crate::sat_u16;
 use crate::sort_dir::SortDir;
 use crate::tree_table_source::TreeTableSource;
 
+/// Column separator character.
+const COL_SEP: char = '\u{2502}';
+
 struct ColumnDef {
     title: String,
     width: u16,
 }
 
-/// Tree table view: tree expand/collapse in the first column with additional data columns.
+/// Tree table view: tree expand/collapse in first column + data columns.
 pub struct TreeTableView {
     source: Box<dyn TreeTableSource>,
     columns: Vec<ColumnDef>,
@@ -54,7 +56,7 @@ impl TreeTableView {
     }
 
     pub fn set_selected(&mut self, index: usize) {
-        let len = self.source.len();
+        let len = self.source.visible_count();
         self.selected = index.min(len.saturating_sub(1));
         self.ensure_visible();
     }
@@ -80,7 +82,7 @@ impl TreeTableView {
     }
 
     fn clamp_selected(&mut self) {
-        let len = self.source.len();
+        let len = self.source.visible_count();
         self.selected = self.selected.min(len.saturating_sub(1));
     }
 
@@ -113,10 +115,9 @@ impl TreeTableView {
                 out.push(COL_SEP);
             }
             let cell = if i == 0 {
-                let node = self.source.node(row);
-                let indent = node.depth() as usize * 2;
-                let ind = if node.has_children() {
-                    if node.expanded() {
+                let indent = self.source.depth(row) * 2;
+                let ind = if self.source.is_expandable(row) {
+                    if self.source.is_expanded(row) {
                         "▼"
                     } else {
                         "▶"
@@ -124,7 +125,7 @@ impl TreeTableView {
                 } else {
                     " "
                 };
-                format!("{:indent$}{} {}", "", ind, node.label(), indent = indent)
+                format!("{:indent$}{} {}", "", ind, self.source.label(row), indent = indent)
             } else {
                 self.source.cell(row, i - 1).to_string()
             };
@@ -134,7 +135,7 @@ impl TreeTableView {
     }
 
     fn handle_key(&mut self, key: &KeyEvent) -> HandleResult {
-        let len = self.source.len();
+        let len = self.source.visible_count();
         if len == 0 {
             return HandleResult::Ignored;
         }
@@ -151,16 +152,14 @@ impl TreeTableView {
                 self.clamp_selected();
             }
             KeyCode::Right => {
-                let node = self.source.node(self.selected);
-                if node.has_children() && !node.expanded() {
+                if self.source.is_expandable(self.selected) && !self.source.is_expanded(self.selected) {
                     self.source.expand(self.selected);
                 } else if self.selected + 1 < len {
                     self.selected += 1;
                 }
             }
             KeyCode::Left => {
-                let node = self.source.node(self.selected);
-                if node.has_children() && node.expanded() {
+                if self.source.is_expandable(self.selected) && self.source.is_expanded(self.selected) {
                     self.source.collapse(self.selected);
                     self.clamp_selected();
                 } else if let Some(parent) = self.source.parent_of(self.selected) {
@@ -176,7 +175,7 @@ impl TreeTableView {
 
 impl Expandable for TreeTableView {
     fn is_expanded(&self, index: usize) -> bool {
-        self.source.node(index).expanded()
+        self.source.is_expanded(index)
     }
     fn toggle(&mut self, index: usize) {
         self.source.toggle(index);
@@ -190,10 +189,10 @@ impl Expandable for TreeTableView {
         self.clamp_selected();
     }
     fn depth(&self, index: usize) -> u16 {
-        self.source.node(index).depth()
+        sat_u16(self.source.depth(index))
     }
     fn has_children(&self, index: usize) -> bool {
-        self.source.node(index).has_children()
+        self.source.is_expandable(index)
     }
 }
 
@@ -228,7 +227,7 @@ impl LeafContent for TreeTableView {
         let data_h = self.height.saturating_sub(1) as usize;
         for i in 0..data_h {
             let row_idx = self.scroll_offset + i;
-            if row_idx >= self.source.len() {
+            if row_idx >= self.source.visible_count() {
                 break;
             }
             buf.set_style(if row_idx == self.selected {
@@ -250,7 +249,7 @@ impl LeafContent for TreeTableView {
     fn size_hint(&self) -> SizeHint {
         let total_w: u16 =
             self.columns.iter().map(|c| c.width).sum::<u16>() + sat_u16(self.columns.len().saturating_sub(1));
-        let h = (sat_u16(self.source.len()) + 1).clamp(2, 20);
+        let h = (sat_u16(self.source.visible_count()) + 1).clamp(2, 20);
         SizeHint::new(Size::new(1, 1), Size::new(total_w.max(1), h), None, Stretch::new(1, 1))
     }
 

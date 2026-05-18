@@ -1,29 +1,34 @@
-use crate::tree_node::TreeNode;
+//! TreeItemSource — data source trait for TreeView.
+//!
+//! Provides index-based access to tree node properties without
+//! coupling to any concrete node struct.
 
-/// Data source for TreeView. Provides a flat list of visible nodes.
-/// The source is responsible for maintaining the flattened view of the tree.
+/// Data source for TreeView. Index-based access to a flattened visible list.
+/// The source maintains its own expand/collapse state and flattened view.
 pub trait TreeItemSource: Send {
     /// Number of currently visible (flattened) nodes.
-    fn len(&self) -> usize;
+    fn visible_count(&self) -> usize;
 
-    fn is_empty(&self) -> bool {
-        self.len() == 0
-    }
+    /// Label text for the node at visible index.
+    fn label(&self, index: usize) -> &str;
 
-    /// Get node at visible index.
-    fn node(&self, index: usize) -> &TreeNode;
+    /// Indentation depth of the node at visible index.
+    fn depth(&self, index: usize) -> usize;
 
-    /// Get mutable node at visible index.
-    fn node_mut(&mut self, index: usize) -> &mut TreeNode;
+    /// Whether the node at visible index can be expanded (has children).
+    fn is_expandable(&self, index: usize) -> bool;
 
-    /// Toggle expand/collapse at visible index. Returns true if state changed.
-    fn toggle(&mut self, index: usize) -> bool;
+    /// Whether the node at visible index is currently expanded.
+    fn is_expanded(&self, index: usize) -> bool;
 
-    /// Expand node at visible index. Returns true if state changed.
-    fn expand(&mut self, index: usize) -> bool;
+    /// Toggle expand/collapse at visible index.
+    fn toggle(&mut self, index: usize);
 
-    /// Collapse node at visible index. Returns true if state changed.
-    fn collapse(&mut self, index: usize) -> bool;
+    /// Expand node at visible index.
+    fn expand(&mut self, index: usize);
+
+    /// Collapse node at visible index.
+    fn collapse(&mut self, index: usize);
 
     /// Find parent of node at visible index (None for root nodes).
     fn parent_of(&self, index: usize) -> Option<usize>;
