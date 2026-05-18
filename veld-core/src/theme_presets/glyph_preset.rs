@@ -40,6 +40,12 @@ impl GlyphPreset {
         gs.set(GlyphId::ARROW_RIGHT, Glyph::Char('>'));
         gs.set(GlyphId::PROGRESS, Glyph::Segment(' ', '=', '#'));
         gs.set(GlyphId::ELLIPSIS, Glyph::Char('~'));
+        gs.set(GlyphId::DIVIDER_VERT, Glyph::Char('|'));
+        gs.set(GlyphId::DIVIDER_HORIZ, Glyph::Char('-'));
+        gs.set(GlyphId::TAB_SEPARATOR, Glyph::Char('|'));
+        gs.set(GlyphId::GUTTER_SEPARATOR, Glyph::Char('|'));
+        gs.set(GlyphId::WRAP_INDICATOR, Glyph::Char('\\'));
+        gs.set(GlyphId::DROPDOWN_ARROW, Glyph::Char('v'));
     }
 
     fn fill_unicode(gs: &mut GlyphSet) {
@@ -47,18 +53,24 @@ impl GlyphPreset {
         gs.set(GlyphId::BORDER_DIALOG, Glyph::Line(LineChars::ROUNDED));
         gs.set(GlyphId::BORDER_SPLIT, Glyph::Line(LineChars::THIN));
         gs.set(GlyphId::BORDER_FOCUSED, Glyph::Line(LineChars::DOUBLE));
-        gs.set(GlyphId::SCROLLBAR_TRACK, Glyph::Char('│'));
-        gs.set(GlyphId::SCROLLBAR_THUMB, Glyph::Char('█'));
-        gs.set(GlyphId::CHECKBOX_OFF, Glyph::Char('☐'));
-        gs.set(GlyphId::CHECKBOX_ON, Glyph::Char('☑'));
-        gs.set(GlyphId::TAB_ACTIVE, Glyph::Pair('▏', '▕'));
+        gs.set(GlyphId::SCROLLBAR_TRACK, Glyph::Char('\u{2502}'));
+        gs.set(GlyphId::SCROLLBAR_THUMB, Glyph::Char('\u{2588}'));
+        gs.set(GlyphId::CHECKBOX_OFF, Glyph::Char('\u{2610}'));
+        gs.set(GlyphId::CHECKBOX_ON, Glyph::Char('\u{2611}'));
+        gs.set(GlyphId::TAB_ACTIVE, Glyph::Pair('\u{258f}', '\u{2595}'));
         gs.set(GlyphId::TAB_INACTIVE, Glyph::Pair(' ', ' '));
-        gs.set(GlyphId::TREE_BRANCH, Glyph::Char('├'));
-        gs.set(GlyphId::TREE_LAST, Glyph::Char('└'));
-        gs.set(GlyphId::TREE_VERT, Glyph::Char('│'));
-        gs.set(GlyphId::ARROW_RIGHT, Glyph::Char('▶'));
-        gs.set(GlyphId::PROGRESS, Glyph::Segment('░', '▒', '█'));
-        gs.set(GlyphId::ELLIPSIS, Glyph::Char('…'));
+        gs.set(GlyphId::TREE_BRANCH, Glyph::Char('\u{251c}'));
+        gs.set(GlyphId::TREE_LAST, Glyph::Char('\u{2514}'));
+        gs.set(GlyphId::TREE_VERT, Glyph::Char('\u{2502}'));
+        gs.set(GlyphId::ARROW_RIGHT, Glyph::Char('\u{25b6}'));
+        gs.set(GlyphId::PROGRESS, Glyph::Segment('\u{2591}', '\u{2592}', '\u{2588}'));
+        gs.set(GlyphId::ELLIPSIS, Glyph::Char('\u{2026}'));
+        gs.set(GlyphId::DIVIDER_VERT, Glyph::Char('\u{2502}'));
+        gs.set(GlyphId::DIVIDER_HORIZ, Glyph::Char('\u{2500}'));
+        gs.set(GlyphId::TAB_SEPARATOR, Glyph::Char('\u{2502}'));
+        gs.set(GlyphId::GUTTER_SEPARATOR, Glyph::Char('\u{2502}'));
+        gs.set(GlyphId::WRAP_INDICATOR, Glyph::Char('\u{21b5}'));
+        gs.set(GlyphId::DROPDOWN_ARROW, Glyph::Char('\u{25be}'));
     }
 
     fn fill_nerd(gs: &mut GlyphSet) {

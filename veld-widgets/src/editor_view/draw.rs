@@ -2,7 +2,7 @@
 
 use veld_core::drawable::Drawable;
 use veld_core::geometry::{Point, Size};
-use veld_core::style::StyleId;
+use veld_core::style::{GlyphId, StyleId};
 use veld_edit::highlight::HighlightSpan;
 
 use super::draw_ctx::DrawCtx;
@@ -116,7 +116,8 @@ impl EditorView {
             let rx = rc.saturating_sub(sat_u16(cs));
             if rx < tw {
                 ctx.buf().set_style(StyleId::RULER);
-                ctx.buf().put_char(Point::new(self.gutter_width + rx, phys_row), '│');
+                ctx.buf()
+                    .put_glyph(Point::new(self.gutter_width + rx, phys_row), GlyphId::GUTTER_SEPARATOR);
             }
         }
     }
@@ -144,7 +145,7 @@ impl EditorView {
             buf.print(Point::new(0, row), &format!("{:>w$}", line + 1, w = (gw as usize) - 3));
         }
         buf.set_style(StyleId::BORDER);
-        buf.put_char(Point::new(gw - 2, row), '│');
+        buf.put_glyph(Point::new(gw - 2, row), GlyphId::GUTTER_SEPARATOR);
         buf.set_style(StyleId::DEFAULT);
     }
 
@@ -158,7 +159,10 @@ impl EditorView {
         while col < indent {
             if col >= col_start && sat_u16(col - col_start) < tw_px {
                 buf.set_style(StyleId::INDENT_GUIDE);
-                buf.put_char(Point::new(self.gutter_width + sat_u16(col - col_start), row), '│');
+                buf.put_glyph(
+                    Point::new(self.gutter_width + sat_u16(col - col_start), row),
+                    GlyphId::DIVIDER_VERT,
+                );
             }
             col += tw;
         }
@@ -184,7 +188,7 @@ impl EditorView {
                 StyleId::SCROLLBAR
             };
             buf.set_style(s);
-            buf.put_char(Point::new(col, row), '│');
+            buf.put_glyph(Point::new(col, row), GlyphId::SCROLLBAR_TRACK);
         }
         buf.set_style(StyleId::DEFAULT);
     }

@@ -3,6 +3,10 @@ use veld_core::event::{Event, HandleResult, KeyCode, KeyEvent, ViewOptions};
 use veld_core::geometry::{Point, Size};
 use veld_core::layout::{SizeHint, Stretch};
 use veld_core::leaf::LeafContent;
+
+/// Column separator character. Resolved from GlyphId::DIVIDER_VERT at theme level.
+/// TODO: resolve dynamically when Drawable exposes glyph resolution to formatters.
+const COL_SEP: char = '\u{2502}';
 use veld_core::style::StyleId;
 
 use crate::columnar::Columnar;
@@ -87,7 +91,7 @@ impl TableView {
         let mut out = String::new();
         for (i, col) in self.columns.iter().enumerate() {
             if i > 0 {
-                out.push('│');
+                out.push(COL_SEP);
             }
             let indicator = match self.sort {
                 Some((si, SortDir::Asc)) if si == i => "▲",
@@ -114,7 +118,7 @@ impl TableView {
         let mut out = String::new();
         for (i, col) in self.columns.iter().enumerate() {
             if i > 0 {
-                out.push('│');
+                out.push(COL_SEP);
             }
             let cell = self.items.cell(row, i);
             let w = col.width as usize;

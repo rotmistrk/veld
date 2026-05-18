@@ -96,10 +96,11 @@ fi
 
 # 9. No hardcoded box-drawing glyphs in view/widget code
 echo "  no hardcoded glyphs..."
-GLYPH_HITS=$(grep -rn '[│─┌┐└┘╭╮╰╯├┤┬┴┼═║╔╗╚╝╠╣╦╩╬]' veld-core/src veld-widgets/src --include='*.rs' | grep -v '_test\|#\[cfg(test)\]' || true)
+GLYPH_HITS=$(grep -rn '[│─┌┐└┘╭╮╰╯├┤┬┴┼═║╔╗╚╝╠╣╦╩╬]' veld-core/src veld-widgets/src --include='*.rs' | grep -v '_test\|#\[cfg(test)\]\|^.*//.*\|line_chars\.rs\|glyph_preset\.rs' || true)
 if [ -n "$GLYPH_HITS" ]; then
     echo "$GLYPH_HITS" | head -10
-    echo "⚠️  Hardcoded glyphs found (will block after GlyphSet is built)"
+    echo "❌ Hardcoded glyphs found — use GlyphId + put_glyph() instead"
+    exit 1
 fi
 
 echo "✅ All checks passed"

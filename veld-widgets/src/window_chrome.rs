@@ -60,10 +60,10 @@ impl GroupChrome for WindowChrome {
         buf.hline(h as i16 - 1, 1, w as i16 - 2, self.glyph_id);
         buf.vline(0, 1, h as i16 - 2, self.glyph_id);
         buf.vline(w as i16 - 1, 1, h as i16 - 2, self.glyph_id);
-        buf.put_char(Point::new(0, 0), '┌');
-        buf.put_char(Point::new(w - 1, 0), '┐');
-        buf.put_char(Point::new(0, h - 1), '└');
-        buf.put_char(Point::new(w - 1, h - 1), '┘');
+        buf.put_glyph(Point::new(0, 0), self.glyph_id);
+        buf.put_glyph(Point::new(w - 1, 0), self.glyph_id);
+        buf.put_glyph(Point::new(0, h - 1), self.glyph_id);
+        buf.put_glyph(Point::new(w - 1, h - 1), self.glyph_id);
         if !self.title.is_empty() {
             let max_title = (w as usize).saturating_sub(4);
             let display: String = self.title.chars().take(max_title).collect();

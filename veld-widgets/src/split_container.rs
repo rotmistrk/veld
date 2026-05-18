@@ -4,7 +4,7 @@ use veld_core::drawable::Drawable;
 use veld_core::event::{Event, HandleResult, KeyCode};
 use veld_core::geometry::{Point, Size};
 use veld_core::group_chrome::{ChildSlot, GroupChrome};
-use veld_core::style::StyleId;
+use veld_core::style::{GlyphId, StyleId};
 
 use crate::split_dir::SplitDir;
 
@@ -139,13 +139,13 @@ impl GroupChrome for SplitContainer {
             SplitDir::Vertical => {
                 let x = s1.w();
                 for y in 0..size.h() {
-                    buf.put_char(Point::new(x, y), '│');
+                    buf.put_glyph(Point::new(x, y), GlyphId::DIVIDER_VERT);
                 }
             }
             SplitDir::Horizontal => {
                 let y = s1.h();
                 for x in 0..size.w() {
-                    buf.put_char(Point::new(x, y), '─');
+                    buf.put_glyph(Point::new(x, y), GlyphId::DIVIDER_HORIZ);
                 }
             }
         }

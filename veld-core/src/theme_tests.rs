@@ -45,7 +45,7 @@ fn glyph_set_register_returns_new_id() {
     let mut gs = GlyphSet::new();
     let glyph = Glyph::Pair('[', ']');
     let id = gs.register(glyph);
-    assert_eq!(id.0, 16);
+    assert_eq!(id.0, 32);
     match gs.resolve(id) {
         Glyph::Pair(l, r) => {
             assert_eq!(l, '[');

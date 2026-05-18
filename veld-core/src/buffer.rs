@@ -158,6 +158,16 @@ impl Drawable for Buffer {
         }
     }
 
+    fn put_glyph(&mut self, pos: Point, glyph_id: GlyphId) {
+        let ch = match self.theme.resolve_glyph(glyph_id) {
+            Glyph::Char(c) => c,
+            Glyph::Pair(l, _) => l,
+            Glyph::Line(lc) => lc.h(),
+            Glyph::Segment(_, _, full) => full,
+        };
+        self.put_char(pos, ch);
+    }
+
     fn fill_rect(&mut self, x: i16, y: i16, w: u16, h: u16, ch: char) {
         let style = self.current_style;
         let x0 = x.max(0).unsigned_abs();

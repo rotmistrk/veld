@@ -14,6 +14,11 @@ pub trait Drawable: Send {
     /// Put single character at position.
     fn put_char(&mut self, pos: Point, ch: char);
 
+    /// Put a glyph (resolved from GlyphId) at position.
+    /// For Glyph::Char, places the character. For other variants, uses the
+    /// primary character representation.
+    fn put_glyph(&mut self, pos: Point, glyph_id: GlyphId);
+
     /// Fill rectangle with character using current style.
     fn fill_rect(&mut self, x: i16, y: i16, w: u16, h: u16, ch: char);
 

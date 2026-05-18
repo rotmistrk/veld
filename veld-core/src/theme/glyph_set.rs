@@ -8,7 +8,7 @@ pub struct GlyphSet {
 impl GlyphSet {
     pub fn new() -> Self {
         Self {
-            entries: vec![Glyph::default(); 16],
+            entries: vec![Glyph::default(); 32],
         }
     }
 

@@ -5,7 +5,7 @@ use veld_core::event::{Event, HandleResult, ViewOptions};
 use veld_core::geometry::{Point, Size};
 use veld_core::layout::{SizeHint, Stretch};
 use veld_core::leaf::LeafContent;
-use veld_core::style::StyleId;
+use veld_core::style::{GlyphId, StyleId};
 
 use super::TabBar;
 use crate::sat_u16;
@@ -19,7 +19,7 @@ impl TabBar {
         } else {
             StyleId::DEFAULT
         });
-        buf.print(Point::new(*x, 0), "│");
+        buf.put_glyph(Point::new(*x, 0), GlyphId::TAB_SEPARATOR);
         *x += 1;
         if *x >= self.width {
             return false;
@@ -51,8 +51,10 @@ impl TabBar {
         let hidden = self.order.len() - order_pos - 1;
         if hidden > 0 {
             buf.set_style(StyleId::DEFAULT);
-            let ind = format!("│▾{hidden}");
-            buf.print(Point::new(x, 0), &ind);
+            buf.put_glyph(Point::new(x, 0), GlyphId::TAB_SEPARATOR);
+            buf.put_glyph(Point::new(x + 1, 0), GlyphId::DROPDOWN_ARROW);
+            let num_str = format!("{hidden}");
+            buf.print(Point::new(x + 2, 0), &num_str);
         }
     }
 }
@@ -62,7 +64,7 @@ impl LeafContent for TabBar {
         self.width = size.w();
         if self.tabs.is_empty() {
             buf.set_style(StyleId::DEFAULT);
-            buf.print(Point::new(0, 0), "│");
+            buf.put_glyph(Point::new(0, 0), GlyphId::TAB_SEPARATOR);
             return;
         }
         let mut x: u16 = 0;
@@ -77,7 +79,7 @@ impl LeafContent for TabBar {
             }
         }
         buf.set_style(StyleId::DEFAULT);
-        buf.print(Point::new(x, 0), "│");
+        buf.put_glyph(Point::new(x, 0), GlyphId::TAB_SEPARATOR);
     }
 
     fn handle_event(&mut self, event: &Event) -> HandleResult {

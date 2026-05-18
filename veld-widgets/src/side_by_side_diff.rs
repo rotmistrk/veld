@@ -5,7 +5,7 @@ use veld_core::event::{Event, HandleResult, KeyCode, ViewOptions};
 use veld_core::geometry::{Point, Size};
 use veld_core::layout::{SizeHint, Stretch};
 use veld_core::leaf::LeafContent;
-use veld_core::style::StyleId;
+use veld_core::style::{GlyphId, StyleId};
 
 use veld_edit::diff::{DiffLine, DiffModel};
 
@@ -94,7 +94,7 @@ impl LeafContent for SideBySideDiff {
         // Draw divider
         buf.set_style(StyleId::BORDER);
         for y in 0..size.h() {
-            buf.put_char(Point::new(div_x, y), '│');
+            buf.put_glyph(Point::new(div_x, y), GlyphId::DIVIDER_VERT);
         }
         // Draw sides
         for row in 0..h {

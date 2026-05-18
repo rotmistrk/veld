@@ -3,6 +3,7 @@
 pub struct GlyphId(pub u16);
 
 impl GlyphId {
+    // ─── Framework-reserved: 0–31 ───────────────────────
     pub const BORDER_WINDOW: Self = Self(0);
     pub const BORDER_DIALOG: Self = Self(1);
     pub const BORDER_SPLIT: Self = Self(2);
@@ -19,4 +20,12 @@ impl GlyphId {
     pub const ARROW_RIGHT: Self = Self(13);
     pub const PROGRESS: Self = Self(14);
     pub const ELLIPSIS: Self = Self(15);
+    pub const DIVIDER_VERT: Self = Self(16);
+    pub const DIVIDER_HORIZ: Self = Self(17);
+    pub const TAB_SEPARATOR: Self = Self(18);
+    pub const GUTTER_SEPARATOR: Self = Self(19);
+    pub const WRAP_INDICATOR: Self = Self(20);
+    pub const DROPDOWN_ARROW: Self = Self(21);
+    // 22–31 reserved for future framework use.
+    // App-defined IDs start at 32.
 }
