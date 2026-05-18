@@ -138,6 +138,20 @@ Every feature/fix follows this cycle:
 No code goes to master unless all regression, unit, and integration tests pass.
 The pre-commit hook enforces this. Never use `--no-verify`.
 
+## MR.GRITS: Merge-from-Master Cycle
+
+For feature branches that diverge from master (e.g., veld-migration):
+
+1. **M**erge — pull latest master into feature branch
+2. **R**esolve — fix all merge conflicts
+3. **G**reen — build passes, clippy clean
+4. **R**egression — all existing tests pass
+5. **I**mplementation with tests — continue feature work
+6. **T**ests **S**ucceed — all tests (old + new) pass before commit
+
+Frequency: at least once per milestone, or weekly during active development.
+Goal: never accumulate a massive divergence that makes merging painful.
+
 ## File and Function Limits
 
 - Max 240 code lines per file

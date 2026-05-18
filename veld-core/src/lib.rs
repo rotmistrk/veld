@@ -20,6 +20,7 @@ pub mod keymap;
 pub mod layout;
 pub mod leaf;
 pub(crate) mod line_connect;
+pub mod prelude;
 pub mod region;
 pub mod style;
 pub mod theme;

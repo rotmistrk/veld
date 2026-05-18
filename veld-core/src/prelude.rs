@@ -1,0 +1,16 @@
+//! Prelude — convenience re-exports for application code.
+//!
+//! Migration bridge: provides a familiar import surface for code
+//! transitioning from TXV to Veld.
+
+pub use crate::buffer::Buffer;
+pub use crate::cell::Cell;
+pub use crate::close_result::CloseResult;
+pub use crate::event::{
+    Event, HandleResult, KeyCode, KeyEvent, KeyMod, MouseAction, MouseButton, MouseEvent, ParentHandle, ViewId,
+    ViewOptions,
+};
+pub use crate::geometry::{Point, Rect, Size};
+pub use crate::layout::SizeHint;
+pub use crate::style::{Attrs, Color, ResolvedStyle as Style, StyleId};
+pub use crate::view::View;
