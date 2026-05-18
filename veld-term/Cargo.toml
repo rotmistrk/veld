@@ -1,0 +1,15 @@
+[package]
+name = "veld-term"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+veld-core = { path = "../veld-core" }
+portable-pty = "0.8"
+vte = "0.13"
+unicode-width = "0.2"
+log = "0.4"
+
+[lints]
+workspace = true
