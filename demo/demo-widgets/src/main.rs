@@ -112,9 +112,9 @@ fn render_all(parent: &mut Buffer, theme: &Arc<BasicTheme>, widgets: &mut [Box<d
 fn create_widgets() -> Vec<Box<dyn LeafContent>> {
     let input = InputLine::with_text("hello world");
     let mut tabs = TabBar::new();
-    tabs.add_tab("Tab1");
-    tabs.add_tab("Tab2");
-    tabs.add_tab("Tab3");
+    tabs.add_tab("Tab1", false);
+    tabs.add_tab("Tab2", false);
+    tabs.add_tab("Tab3", false);
     let fruits = [
         "Apple",
         "Banana",

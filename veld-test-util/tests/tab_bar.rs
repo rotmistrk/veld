@@ -30,7 +30,7 @@ fn ctrl_shift_key(code: KeyCode) -> Event {
 fn make_bar(labels: &[&str]) -> TabBar {
     let mut bar = TabBar::new();
     for l in labels {
-        bar.add_tab(l);
+        bar.add_tab(l, false);
     }
     bar
 }
@@ -99,10 +99,10 @@ fn tab_bar_next_prev() {
 
 #[test]
 fn tab_bar_close() {
-    let mut bar = TabBar::new().with_closeable(true);
-    bar.add_tab("X");
-    bar.add_tab("Y");
-    bar.add_tab("Z");
+    let mut bar = TabBar::new();
+    bar.add_tab("X", true);
+    bar.add_tab("Y", true);
+    bar.add_tab("Z", true);
     bar.set_active(1);
     let result = bar.handle_event(&ctrl_key(KeyCode::Char('w')));
     assert_eq!(result, HandleResult::Consumed);
@@ -116,9 +116,9 @@ fn tab_bar_close() {
 #[test]
 fn tab_bar_add_remove() {
     let mut bar = TabBar::new();
-    let i0 = bar.add_tab("First");
-    let i1 = bar.add_tab("Second");
-    let _i2 = bar.add_tab("Third");
+    let i0 = bar.add_tab("First", false);
+    let i1 = bar.add_tab("Second", false);
+    let _i2 = bar.add_tab("Third", false);
     assert_eq!(bar.tab_count(), 3);
     assert_eq!(i0, 0);
     assert_eq!(i1, 1);
@@ -138,4 +138,46 @@ fn tab_bar_empty() {
     let _ = leaf.content_mut().handle_event(&key(KeyCode::Right));
     let _ = leaf.content_mut().handle_event(&key(KeyCode::Left));
     leaf.render();
+}
+
+#[test]
+fn tab_bar_lru_order() {
+    use veld_widgets::LruOrder;
+    let mut bar = TabBar::new().with_order(Box::new(LruOrder));
+    bar.add_tab("A", false);
+    bar.add_tab("B", false);
+    bar.add_tab("C", false);
+    // LRU: new tabs insert at front, so order is [C, B, A] (indices [2,1,0])
+    // Activate B → B moves to front
+    bar.set_active(1);
+    // Now next_tab from B should go to C (second in LRU order)
+    bar.next_tab();
+    assert_eq!(bar.active(), 2); // C
+}
+
+#[test]
+fn tab_bar_dirty_indicator() {
+    let mut bar = TabBar::new();
+    bar.add_tab("File.rs", false);
+    bar.set_dirty(0, true);
+    assert!(bar.is_dirty(0));
+    let mut leaf = Leaf::new(bar, theme());
+    leaf.resize(Size::new(20, 1));
+    leaf.render();
+    let lines = veld_test_util::snapshot(leaf.contents(), 0, 0, 20, 1);
+    assert!(lines[0].contains('•'), "dirty indicator missing: {}", lines[0]);
+}
+
+#[test]
+fn tab_bar_alt_n_activates() {
+    let mut bar = TabBar::new().with_show_index(true);
+    bar.add_tab("A", false);
+    bar.add_tab("B", false);
+    bar.add_tab("C", false);
+    bar.set_active(0);
+    // M-1 should activate the first non-active tab in order (B)
+    let alt1 = Event::Key(KeyEvent::new(KeyCode::Char('1'), KeyMod::new(false, true, false)));
+    let result = bar.handle_event(&alt1);
+    assert_eq!(result, HandleResult::Consumed);
+    assert_eq!(bar.active(), 1);
 }

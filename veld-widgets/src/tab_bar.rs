@@ -1,4 +1,5 @@
-//! TabBar — a LeafContent that renders tab labels with collapsible overflow.
+//! TabBar — configurable tab bar with pluggable ordering and overflow.
+
 use veld_core::drawable::Drawable;
 use veld_core::event::{Event, HandleResult, KeyCode, KeyEvent, ViewOptions};
 use veld_core::geometry::{Point, Size};
@@ -6,17 +7,22 @@ use veld_core::layout::{SizeHint, Stretch};
 use veld_core::leaf::LeafContent;
 use veld_core::style::StyleId;
 
-struct Tab {
+use crate::tab_order::{FixedOrder, TabOrder};
+
+struct TabEntry {
     label: String,
+    dirty: bool,
     closeable: bool,
 }
 
-/// Tab bar widget — renders tab labels in a single row with overflow.
+/// Tab bar widget with pluggable ordering, dirty indicators, and overflow.
 pub struct TabBar {
-    tabs: Vec<Tab>,
+    tabs: Vec<TabEntry>,
+    order: Vec<usize>,
     active: usize,
+    strategy: Box<dyn TabOrder>,
+    show_index: bool,
     width: u16,
-    closeable: bool,
 }
 
 impl Default for TabBar {
@@ -29,40 +35,48 @@ impl TabBar {
     pub fn new() -> Self {
         Self {
             tabs: Vec::new(),
+            order: Vec::new(),
             active: 0,
+            strategy: Box::new(FixedOrder),
+            show_index: false,
             width: 80,
-            closeable: false,
         }
     }
 
-    pub fn with_closeable(mut self, closeable: bool) -> Self {
-        self.closeable = closeable;
+    pub fn with_order(mut self, strategy: Box<dyn TabOrder>) -> Self {
+        self.strategy = strategy;
         self
     }
 
-    pub fn add_tab(&mut self, label: &str) -> usize {
-        let idx = self.tabs.len();
-        self.tabs.push(Tab {
-            label: label.to_string(),
-            closeable: self.closeable,
-        });
-        idx
+    pub fn with_show_index(mut self, show: bool) -> Self {
+        self.show_index = show;
+        self
     }
 
-    pub fn add_tab_closeable(&mut self, label: &str, closeable: bool) -> usize {
+    pub fn add_tab(&mut self, label: &str, closeable: bool) -> usize {
         let idx = self.tabs.len();
-        self.tabs.push(Tab {
+        self.tabs.push(TabEntry {
             label: label.to_string(),
+            dirty: false,
             closeable,
         });
+        let pos = self.strategy.insert_position(&self.order);
+        self.order.insert(pos, idx);
         idx
     }
 
     pub fn remove_tab(&mut self, index: usize) {
-        if index < self.tabs.len() {
-            self.tabs.remove(index);
-            self.clamp_active();
+        if index >= self.tabs.len() {
+            return;
         }
+        self.tabs.remove(index);
+        self.order.retain(|&i| i != index);
+        for v in &mut self.order {
+            if *v > index {
+                *v -= 1;
+            }
+        }
+        self.clamp_active();
     }
 
     pub fn tab_count(&self) -> usize {
@@ -76,42 +90,66 @@ impl TabBar {
     pub fn set_active(&mut self, index: usize) {
         if index < self.tabs.len() {
             self.active = index;
+            self.strategy.on_activate(&mut self.order, index);
         }
+    }
+
+    pub fn set_dirty(&mut self, index: usize, dirty: bool) {
+        if let Some(t) = self.tabs.get_mut(index) {
+            t.dirty = dirty;
+        }
+    }
+
+    pub fn is_dirty(&self, index: usize) -> bool {
+        self.tabs.get(index).is_some_and(|t| t.dirty)
     }
 
     pub fn tab_label(&self, index: usize) -> &str {
-        &self.tabs[index].label
+        self.tabs.get(index).map_or("", |t| &t.label)
     }
 
     pub fn set_tab_label(&mut self, index: usize, label: &str) {
-        if index < self.tabs.len() {
-            self.tabs[index].label = label.to_string();
+        if let Some(t) = self.tabs.get_mut(index) {
+            t.label = label.to_string();
         }
-    }
-
-    pub fn set_width(&mut self, w: u16) {
-        self.width = w;
     }
 
     pub fn next_tab(&mut self) {
-        if !self.tabs.is_empty() {
-            self.active = (self.active + 1) % self.tabs.len();
+        if self.order.is_empty() {
+            return;
         }
+        let pos = self.order.iter().position(|&i| i == self.active).unwrap_or(0);
+        let next_pos = (pos + 1) % self.order.len();
+        self.set_active(self.order[next_pos]);
     }
 
     pub fn prev_tab(&mut self) {
-        if !self.tabs.is_empty() {
-            self.active = (self.active + self.tabs.len() - 1) % self.tabs.len();
+        if self.order.is_empty() {
+            return;
         }
+        let pos = self.order.iter().position(|&i| i == self.active).unwrap_or(0);
+        let prev_pos = (pos + self.order.len() - 1) % self.order.len();
+        self.set_active(self.order[prev_pos]);
     }
 
     pub fn close_active(&mut self) -> Option<String> {
         if self.tabs.is_empty() || !self.tabs[self.active].closeable {
             return None;
         }
-        let label = self.tabs.remove(self.active).label;
-        self.clamp_active();
+        let label = self.tabs[self.active].label.clone();
+        self.remove_tab(self.active);
         Some(label)
+    }
+
+    /// Activate tab by M-N index (1-based, in display order).
+    pub fn activate_by_index(&mut self, n: usize) {
+        if n == 0 || n > self.order.len() {
+            return;
+        }
+        let target = self.order.iter().filter(|&&i| i != self.active).nth(n - 1).copied();
+        if let Some(idx) = target {
+            self.set_active(idx);
+        }
     }
 
     fn clamp_active(&mut self) {
@@ -122,74 +160,30 @@ impl TabBar {
         }
     }
 
-    fn tab_cell_width(&self, i: usize) -> u16 {
-        1 + self.tabs[i].label.len() as u16 + u16::from(self.tabs[i].closeable) * 2
-    }
-
-    fn total_width(&self) -> u16 {
-        if self.tabs.is_empty() {
-            return 1;
-        }
-        (0..self.tabs.len()).map(|i| self.tab_cell_width(i)).sum::<u16>() + 1
-    }
-
     fn handle_key(&mut self, key: &KeyEvent) -> HandleResult {
         let m = key.modifiers();
-        let is_next = key.code() == KeyCode::Right || (key.code() == KeyCode::Tab && m.ctrl() && !m.shift());
-        let is_prev = key.code() == KeyCode::Left || (key.code() == KeyCode::Tab && m.ctrl() && m.shift());
-        if is_next {
+        if key.code() == KeyCode::Right || (key.code() == KeyCode::Tab && m.ctrl() && !m.shift()) {
             self.next_tab();
             HandleResult::Consumed
-        } else if is_prev {
+        } else if key.code() == KeyCode::Left || (key.code() == KeyCode::Tab && m.ctrl() && m.shift()) {
             self.prev_tab();
             HandleResult::Consumed
         } else if key.code() == KeyCode::Char('w') && m.ctrl() {
             self.close_active();
             HandleResult::Consumed
+        } else if m.alt() && !m.ctrl() {
+            if let KeyCode::Char(c) = key.code() {
+                if let Some(n) = c.to_digit(10) {
+                    if n >= 1 {
+                        self.activate_by_index(n as usize);
+                        return HandleResult::Consumed;
+                    }
+                }
+            }
+            HandleResult::Ignored
         } else {
             HandleResult::Ignored
         }
-    }
-
-    fn draw_tab(buf: &mut dyn Drawable, tab: &Tab, x: &mut u16) {
-        buf.print(Point::new(*x, 0), "│");
-        *x += 1;
-        buf.print(Point::new(*x, 0), &tab.label);
-        *x += tab.label.len() as u16;
-        if tab.closeable {
-            buf.print(Point::new(*x, 0), " ×");
-            *x += 2;
-        }
-    }
-
-    fn draw_overflow(&self, buf: &mut dyn Drawable, avail: u16) {
-        let active_w = self.tab_cell_width(self.active) + 1;
-        let ind_w = format!("▾{}", self.tabs.len() - 1).len() as u16 + 1;
-        let mut x: u16 = 0;
-        buf.set_style(StyleId::SELECTION);
-        Self::draw_tab(buf, &self.tabs[self.active], &mut x);
-        let budget = avail.saturating_sub(active_w + ind_w);
-        let mut shown = 1usize;
-        for i in (self.active + 1)..self.tabs.len() {
-            let tw = self.tab_cell_width(i);
-            if tw > budget.saturating_sub(x - (active_w - 1)) {
-                break;
-            }
-            buf.set_style(StyleId::DEFAULT);
-            Self::draw_tab(buf, &self.tabs[i], &mut x);
-            shown += 1;
-        }
-        let hidden = self.tabs.len() - shown;
-        if hidden > 0 {
-            let indicator = format!("▾{hidden}");
-            buf.set_style(StyleId::DEFAULT);
-            buf.print(Point::new(x, 0), "│");
-            x += 1;
-            buf.print(Point::new(x, 0), &indicator);
-            x += indicator.len() as u16;
-        }
-        buf.set_style(StyleId::DEFAULT);
-        buf.print(Point::new(x, 0), "│");
     }
 }
 
@@ -201,18 +195,54 @@ impl LeafContent for TabBar {
             buf.print(Point::new(0, 0), "│");
             return;
         }
-        if self.total_width() <= self.width {
-            let mut x: u16 = 0;
-            for (i, tab) in self.tabs.iter().enumerate() {
-                let s = [StyleId::DEFAULT, StyleId::SELECTION][usize::from(i == self.active)];
-                buf.set_style(s);
-                Self::draw_tab(buf, tab, &mut x);
-            }
-            buf.set_style(StyleId::DEFAULT);
+        let mut x: u16 = 0;
+        let mut num = 0u16;
+        for &idx in &self.order {
+            let tab = &self.tabs[idx];
+            let is_active = idx == self.active;
+            buf.set_style(if is_active {
+                StyleId::SELECTION
+            } else {
+                StyleId::DEFAULT
+            });
             buf.print(Point::new(x, 0), "│");
-        } else {
-            self.draw_overflow(buf, self.width);
+            x += 1;
+            if x >= self.width {
+                break;
+            }
+            if self.show_index && !is_active {
+                num += 1;
+                if num <= 9 {
+                    let ns = format!("{num}:");
+                    buf.print(Point::new(x, 0), &ns);
+                    x += ns.len() as u16;
+                }
+            }
+            let max_label = (self.width - x).saturating_sub(3) as usize;
+            let label = if tab.label.len() > max_label {
+                &tab.label[..max_label]
+            } else {
+                &tab.label
+            };
+            buf.print(Point::new(x, 0), label);
+            x += label.len() as u16;
+            if tab.dirty {
+                buf.print(Point::new(x, 0), " •");
+                x += 2;
+            }
+            if x >= self.width.saturating_sub(2) {
+                // Overflow
+                let hidden = self.order.len() - self.order.iter().position(|&i| i == idx).unwrap_or(0) - 1;
+                if hidden > 0 {
+                    buf.set_style(StyleId::DEFAULT);
+                    let ind = format!("│▾{hidden}");
+                    buf.print(Point::new(x, 0), &ind);
+                }
+                return;
+            }
         }
+        buf.set_style(StyleId::DEFAULT);
+        buf.print(Point::new(x, 0), "│");
     }
 
     fn handle_event(&mut self, event: &Event) -> HandleResult {
@@ -225,7 +255,7 @@ impl LeafContent for TabBar {
     fn size_hint(&self) -> SizeHint {
         SizeHint::new(
             Size::new(1, 1),
-            Size::new(self.total_width(), 1),
+            Size::new(u16::MAX, 1),
             Some(Size::new(u16::MAX, 1)),
             Stretch::new(1, 0),
         )
