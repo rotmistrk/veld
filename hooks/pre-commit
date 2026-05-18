@@ -76,12 +76,12 @@ if [ -n "$TYPE_VIOLATIONS" ]; then
     exit 1
 fi
 
-# 7. No unsafe in core/widgets
+# 7. No unsafe anywhere except veld-platform
 echo "  no unsafe..."
-UNSAFE_HITS=$(grep -rn 'unsafe' veld-core/src veld-widgets/src --include='*.rs' || true)
+UNSAFE_HITS=$(grep -rn 'unsafe' veld-core/src veld-edit/src veld-render/src veld-widgets/src veld-lsp/src veld-mcp/src --include='*.rs' || true)
 if [ -n "$UNSAFE_HITS" ]; then
     echo "$UNSAFE_HITS"
-    echo "❌ unsafe found in core/widgets"
+    echo "❌ unsafe found outside veld-platform (the only crate allowed unsafe)"
     exit 1
 fi
 

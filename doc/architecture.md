@@ -931,7 +931,7 @@ to wake the event loop — they must wait for the next poll timeout (up to 50ms)
 ```
 ┌─────────────────────────────────────────────────────────┐
 │  Backend::poll_event()                                   │
-│  libc::poll([stdin_fd, wake_pipe_read_fd], timeout)      │
+│  veld_platform::poll::poll_fds(wake_fd, timeout)         │
 │                                                          │
 │  Returns when:                                           │
 │    • Terminal input available (stdin_fd ready)            │
@@ -950,8 +950,17 @@ pub trait Waker: Send + Sync {
 }
 ```
 
-The concrete implementation lives in `veld-render` (backend layer) because it
-owns the poll loop. Both MCP and LSP hold `Arc<dyn Waker>` clones.
+The concrete implementation (`PipeWaker`) lives in `veld-platform` — the ONLY
+crate in the workspace allowed to contain `unsafe` code. All other crates
+(veld-core, veld-render, veld-edit, veld-mcp, veld-lsp, veld-widgets) are
+100% safe Rust.
+
+`veld-platform` provides:
+- `pipe_waker::create_pipe()` → `(WakePipeRead, PipeWaker)`
+- `poll::poll_fds(wake_fd, timeout)` → `PollResult`
+
+`veld-render` uses these to implement `Backend::poll_event()`.
+MCP and LSP hold `PipeWaker` clones (or `Arc<dyn Waker>` if trait-abstracted).
 
 ---
 

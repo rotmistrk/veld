@@ -1,5 +1,5 @@
 [workspace]
-members = ["veld-core", "veld-edit", "veld-render", "veld-vfs", "veld-widgets", "veld-test-util", "veld-lsp", "veld-mcp", "demo/demo-buffers", "demo/demo-widgets"]
+members = ["veld-core", "veld-edit", "veld-platform", "veld-render", "veld-vfs", "veld-widgets", "veld-test-util", "veld-lsp", "veld-mcp", "demo/demo-buffers", "demo/demo-widgets"]
 resolver = "2"
 
 [workspace.lints.clippy]
