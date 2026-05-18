@@ -8,6 +8,7 @@ description = "Concrete Veld widgets — LeafContent and GroupChrome implementat
 veld-core = { path = "../veld-core" }
 veld-edit = { path = "../veld-edit" }
 veld-render = { path = "../veld-render" }
+veld-vfs = { path = "../veld-vfs" }
 log = "0.4"
 
 [lints]
