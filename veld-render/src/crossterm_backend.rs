@@ -128,7 +128,7 @@ impl Backend for CrosstermBackend {
     fn poll_event(&mut self, timeout: Duration) -> Option<Event> {
         use veld_platform::poll::{poll_fds, PollResult};
 
-        let result = poll_fds(self.wake_read.fd(), timeout);
+        let result = poll_fds(0, self.wake_read.fd(), timeout);
         match result {
             PollResult::Timeout => None,
             PollResult::Wake => {
