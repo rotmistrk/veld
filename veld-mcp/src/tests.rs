@@ -133,13 +133,13 @@ mod tests {
     }
 
     struct NoopWaker;
-    impl crate::session::Waker for NoopWaker {
+    impl veld_core::waker::Waker for NoopWaker {
         fn wake(&self) {}
     }
 
     #[test]
     fn command_queue_drain_empty() {
-        let waker: Arc<dyn crate::session::Waker> = Arc::new(NoopWaker);
+        let waker: Arc<dyn veld_core::waker::Waker> = Arc::new(NoopWaker);
         let queue = crate::session::McpCommandQueue::new(waker);
         assert!(queue.drain().is_empty());
     }
@@ -149,7 +149,7 @@ mod tests {
         use std::io::{BufRead, BufReader, Write};
         use std::os::unix::net::UnixStream;
 
-        let waker: Arc<dyn crate::session::Waker> = Arc::new(NoopWaker);
+        let waker: Arc<dyn veld_core::waker::Waker> = Arc::new(NoopWaker);
         let cmd_queue = crate::session::McpCommandQueue::new(waker);
 
         let path = std::env::temp_dir().join(format!("veld-test-{}.sock", std::process::id()));

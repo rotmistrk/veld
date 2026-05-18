@@ -15,6 +15,7 @@ use std::sync::mpsc::SyncSender;
 use std::sync::{Arc, Mutex};
 
 use serde_json::Value;
+use veld_core::waker::Waker;
 
 /// A request from an MCP tool to mutate app state.
 pub struct McpRequest {
@@ -62,12 +63,6 @@ pub struct EditOp {
 pub struct McpCommandQueue {
     queue: Arc<Mutex<VecDeque<McpRequest>>>,
     waker: Arc<dyn Waker>,
-}
-
-/// Trait for waking the event loop from a background thread.
-pub trait Waker: Send + Sync {
-    /// Signal the event loop to wake up and process pending work.
-    fn wake(&self);
 }
 
 impl McpCommandQueue {
