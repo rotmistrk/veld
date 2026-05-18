@@ -2,6 +2,9 @@
 
 use crate::style::StyleId;
 
+// Re-exports for TXV compat: `use veld_core::cell::{Color, Style, Attrs}`
+pub use crate::style::{Attrs, Color, ResolvedStyle as Style};
+
 /// A single cell in the buffer. Carries semantic style, not resolved colors.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Cell {

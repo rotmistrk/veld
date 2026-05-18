@@ -2,7 +2,7 @@
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use crate::msg_level::MsgLevel;
+pub use crate::msg_level::MsgLevel;
 
 /// An application message with level, origin, and text.
 #[derive(Clone, Debug)]
