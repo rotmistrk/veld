@@ -26,6 +26,9 @@ pub mod mark;
 pub mod motion;
 mod motion_resolve;
 pub mod selection;
+pub mod shared_buffer;
+#[cfg(test)]
+mod shared_buffer_tests;
 pub mod undo;
 pub mod viewport;
 pub mod wrap;
