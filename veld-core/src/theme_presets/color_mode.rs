@@ -19,6 +19,16 @@ impl ColorMode {
     }
 
     fn fill_dark(p: &mut Palette) {
+        Self::fill_dark_ui(p);
+        Self::fill_dark_editor(p);
+    }
+
+    fn fill_light(p: &mut Palette) {
+        Self::fill_light_ui(p);
+        Self::fill_light_editor(p);
+    }
+
+    fn fill_dark_ui(p: &mut Palette) {
         p.set(
             StyleId::DEFAULT,
             ResolvedStyle::new(Color::Ansi(7), Color::Ansi(0), Attrs::default()),
@@ -47,6 +57,9 @@ impl ColorMode {
             StyleId::CURSOR,
             ResolvedStyle::new(Color::Ansi(0), Color::Ansi(7), Attrs::default()),
         );
+    }
+
+    fn fill_dark_editor(p: &mut Palette) {
         p.set(
             StyleId::CURRENT_LINE,
             ResolvedStyle::new(Color::Ansi(7), Color::Ansi(0), Attrs::default()),
@@ -73,7 +86,7 @@ impl ColorMode {
         );
     }
 
-    fn fill_light(p: &mut Palette) {
+    fn fill_light_ui(p: &mut Palette) {
         p.set(
             StyleId::DEFAULT,
             ResolvedStyle::new(Color::Ansi(0), Color::Ansi(15), Attrs::default()),
@@ -102,6 +115,9 @@ impl ColorMode {
             StyleId::CURSOR,
             ResolvedStyle::new(Color::Ansi(15), Color::Ansi(0), Attrs::default()),
         );
+    }
+
+    fn fill_light_editor(p: &mut Palette) {
         p.set(
             StyleId::CURRENT_LINE,
             ResolvedStyle::new(Color::Ansi(0), Color::Ansi(15), Attrs::default()),

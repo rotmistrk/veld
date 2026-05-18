@@ -46,6 +46,118 @@ impl StandardKeymap {
             _ => None,
         }
     }
+
+    fn handle_editing_key(key: &KeyEvent, editor: &mut dyn EditorOps) -> Option<KeyResult> {
+        match key.code() {
+            KeyCode::Char(ch) => {
+                editor.insert_char(ch);
+                Some(KeyResult::Consumed)
+            }
+            KeyCode::Enter => {
+                editor.newline();
+                Some(KeyResult::Consumed)
+            }
+            KeyCode::Backspace => {
+                editor.delete(&Motion::Left);
+                Some(KeyResult::Consumed)
+            }
+            KeyCode::Delete => {
+                editor.delete(&Motion::Right);
+                Some(KeyResult::Consumed)
+            }
+            KeyCode::Tab if key.modifiers().shift() => {
+                editor.dedent();
+                Some(KeyResult::Consumed)
+            }
+            KeyCode::Tab => {
+                editor.indent();
+                Some(KeyResult::Consumed)
+            }
+            KeyCode::BackTab => {
+                editor.dedent();
+                Some(KeyResult::Consumed)
+            }
+            KeyCode::Esc => {
+                editor.clear_selection();
+                Some(KeyResult::Consumed)
+            }
+            _ => None,
+        }
+    }
+
+    fn handle_ctrl_clipboard(&mut self, key: &KeyEvent, editor: &mut dyn EditorOps) -> Option<KeyResult> {
+        match key.code() {
+            KeyCode::Char('a') => {
+                editor.select_all();
+                Some(KeyResult::Consumed)
+            }
+            KeyCode::Char('c') => {
+                self.clipboard = editor.copy();
+                Some(KeyResult::Consumed)
+            }
+            KeyCode::Char('x') => {
+                self.clipboard = editor.cut();
+                Some(KeyResult::Consumed)
+            }
+            KeyCode::Char('v') => {
+                if !self.clipboard.is_empty() {
+                    editor.paste(&self.clipboard.clone());
+                }
+                Some(KeyResult::Consumed)
+            }
+            _ => None,
+        }
+    }
+
+    fn handle_ctrl_editing(key: &KeyEvent, editor: &mut dyn EditorOps, shift: bool) -> Option<KeyResult> {
+        match key.code() {
+            KeyCode::Char('z') if shift => {
+                editor.redo();
+                Some(KeyResult::Consumed)
+            }
+            KeyCode::Char('z') => {
+                editor.undo();
+                Some(KeyResult::Consumed)
+            }
+            KeyCode::Char('y') => {
+                editor.redo();
+                Some(KeyResult::Consumed)
+            }
+            KeyCode::Char('s') => {
+                let _ = editor.save();
+                Some(KeyResult::Consumed)
+            }
+            KeyCode::Char('d') => {
+                editor.select_line();
+                let text = editor.copy();
+                editor.clear_selection();
+                editor.move_cursor(&Motion::LineEnd);
+                editor.newline();
+                editor.insert_text(&text);
+                Some(KeyResult::Consumed)
+            }
+            KeyCode::Char('k') if shift => {
+                editor.select_line();
+                editor.delete_selection();
+                Some(KeyResult::Consumed)
+            }
+            KeyCode::Char('/') => {
+                editor.toggle_comment();
+                Some(KeyResult::Consumed)
+            }
+            _ => None,
+        }
+    }
+
+    fn handle_ctrl_commands(key: &KeyEvent) -> Option<KeyResult> {
+        match key.code() {
+            KeyCode::Char('f') => Some(KeyResult::OpenCommandLine(CommandLineState::new("Search: ", ""))),
+            KeyCode::Char('h') => Some(KeyResult::OpenCommandLine(CommandLineState::new("Replace: ", ""))),
+            KeyCode::Char('g') => Some(KeyResult::OpenCommandLine(CommandLineState::new("Go to line: ", ""))),
+            KeyCode::Char('p') => Some(KeyResult::OpenCommandLine(CommandLineState::new("", ""))),
+            _ => None,
+        }
+    }
 }
 
 impl Default for StandardKeymap {
@@ -56,10 +168,8 @@ impl Default for StandardKeymap {
 
 impl Keymap for StandardKeymap {
     fn handle_key(&mut self, key: &KeyEvent, editor: &mut dyn EditorOps, _commands: &dyn CommandRegistry) -> KeyResult {
-        let ctrl = key.modifiers().ctrl();
         let shift = key.modifiers().shift();
 
-        // Movement keys (with shift = select)
         if let Some(motion) = Self::motion_for_key(key) {
             if shift {
                 editor.select(&motion);
@@ -69,46 +179,20 @@ impl Keymap for StandardKeymap {
             return KeyResult::Consumed;
         }
 
-        // Ctrl shortcuts
-        if ctrl {
-            return self.handle_ctrl(key, editor, shift);
+        if key.modifiers().ctrl() {
+            if let Some(r) = self.handle_ctrl_clipboard(key, editor) {
+                return r;
+            }
+            if let Some(r) = Self::handle_ctrl_editing(key, editor, shift) {
+                return r;
+            }
+            if let Some(r) = Self::handle_ctrl_commands(key) {
+                return r;
+            }
+            return KeyResult::Ignored;
         }
 
-        match key.code() {
-            KeyCode::Char(ch) => {
-                editor.insert_char(ch);
-                KeyResult::Consumed
-            }
-            KeyCode::Enter => {
-                editor.newline();
-                KeyResult::Consumed
-            }
-            KeyCode::Backspace => {
-                editor.delete(&Motion::Left);
-                KeyResult::Consumed
-            }
-            KeyCode::Delete => {
-                editor.delete(&Motion::Right);
-                KeyResult::Consumed
-            }
-            KeyCode::Tab if shift => {
-                editor.dedent();
-                KeyResult::Consumed
-            }
-            KeyCode::Tab => {
-                editor.indent();
-                KeyResult::Consumed
-            }
-            KeyCode::BackTab => {
-                editor.dedent();
-                KeyResult::Consumed
-            }
-            KeyCode::Esc => {
-                editor.clear_selection();
-                KeyResult::Consumed
-            }
-            _ => KeyResult::Ignored,
-        }
+        Self::handle_editing_key(key, editor).unwrap_or(KeyResult::Ignored)
     }
 
     fn mode_name(&self) -> &str {
@@ -117,7 +201,6 @@ impl Keymap for StandardKeymap {
 
     fn execute_command(&mut self, cmd: &str, editor: &mut dyn EditorOps, commands: &dyn CommandRegistry) -> CmdResult {
         let trimmed = cmd.trim();
-        // Try parsing as line number for goto
         if let Ok(line) = trimmed.parse::<usize>() {
             let target = if line > 0 {
                 line - 1
@@ -143,69 +226,5 @@ impl Keymap for StandardKeymap {
 
     fn config_mut(&mut self) -> &mut dyn KeymapConfig {
         &mut self.bindings
-    }
-}
-
-impl StandardKeymap {
-    fn handle_ctrl(&mut self, key: &KeyEvent, editor: &mut dyn EditorOps, shift: bool) -> KeyResult {
-        match key.code() {
-            KeyCode::Char('a') => {
-                editor.select_all();
-                KeyResult::Consumed
-            }
-            KeyCode::Char('c') => {
-                self.clipboard = editor.copy();
-                KeyResult::Consumed
-            }
-            KeyCode::Char('x') => {
-                self.clipboard = editor.cut();
-                KeyResult::Consumed
-            }
-            KeyCode::Char('v') => {
-                if !self.clipboard.is_empty() {
-                    editor.paste(&self.clipboard.clone());
-                }
-                KeyResult::Consumed
-            }
-            KeyCode::Char('z') if shift => {
-                editor.redo();
-                KeyResult::Consumed
-            }
-            KeyCode::Char('z') => {
-                editor.undo();
-                KeyResult::Consumed
-            }
-            KeyCode::Char('y') => {
-                editor.redo();
-                KeyResult::Consumed
-            }
-            KeyCode::Char('s') => {
-                let _ = editor.save();
-                KeyResult::Consumed
-            }
-            KeyCode::Char('d') => {
-                editor.select_line();
-                let text = editor.copy();
-                editor.clear_selection();
-                editor.move_cursor(&Motion::LineEnd);
-                editor.newline();
-                editor.insert_text(&text);
-                KeyResult::Consumed
-            }
-            KeyCode::Char('k') if shift => {
-                editor.select_line();
-                editor.delete_selection();
-                KeyResult::Consumed
-            }
-            KeyCode::Char('/') => {
-                editor.toggle_comment();
-                KeyResult::Consumed
-            }
-            KeyCode::Char('f') => KeyResult::OpenCommandLine(CommandLineState::new("Search: ", "")),
-            KeyCode::Char('h') => KeyResult::OpenCommandLine(CommandLineState::new("Replace: ", "")),
-            KeyCode::Char('g') => KeyResult::OpenCommandLine(CommandLineState::new("Go to line: ", "")),
-            KeyCode::Char('p') => KeyResult::OpenCommandLine(CommandLineState::new("", "")),
-            _ => KeyResult::Ignored,
-        }
     }
 }

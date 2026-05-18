@@ -10,29 +10,36 @@ use super::VimMode;
 
 /// Handle a key in insert mode. Returns the new mode and key result.
 pub fn handle(key: &KeyEvent, editor: &mut dyn EditorOps) -> (VimMode, KeyResult) {
-    let ctrl = key.modifiers().ctrl();
-
     match key.code() {
         KeyCode::Esc => {
-            // Move cursor left one if possible (vim behavior)
             editor.move_cursor(&Motion::Left);
             (VimMode::Normal, KeyResult::Consumed)
         }
-        KeyCode::Char(ch) if ctrl => match ch {
-            'w' => {
-                editor.delete(&Motion::WordBackward);
-                (VimMode::Insert, KeyResult::Consumed)
-            }
-            'u' => {
-                editor.delete(&Motion::LineStart);
-                (VimMode::Insert, KeyResult::Consumed)
-            }
-            _ => (VimMode::Insert, KeyResult::Ignored),
-        },
+        KeyCode::Char(ch) if key.modifiers().ctrl() => handle_ctrl_char(ch, editor),
         KeyCode::Char(ch) => {
             editor.insert_char(ch);
             (VimMode::Insert, KeyResult::Consumed)
         }
+        _ => handle_special_key(key, editor),
+    }
+}
+
+fn handle_ctrl_char(ch: char, editor: &mut dyn EditorOps) -> (VimMode, KeyResult) {
+    match ch {
+        'w' => {
+            editor.delete(&Motion::WordBackward);
+            (VimMode::Insert, KeyResult::Consumed)
+        }
+        'u' => {
+            editor.delete(&Motion::LineStart);
+            (VimMode::Insert, KeyResult::Consumed)
+        }
+        _ => (VimMode::Insert, KeyResult::Ignored),
+    }
+}
+
+fn handle_special_key(key: &KeyEvent, editor: &mut dyn EditorOps) -> (VimMode, KeyResult) {
+    match key.code() {
         KeyCode::Enter => {
             editor.newline();
             (VimMode::Insert, KeyResult::Consumed)

@@ -26,53 +26,43 @@ impl Default for ReadOnlyKeymap {
     }
 }
 
+fn handle_navigation(key: &KeyEvent, editor: &mut dyn EditorOps) -> Option<KeyResult> {
+    let motion = match key.code() {
+        KeyCode::Char('j') | KeyCode::Down => Some(Motion::Down),
+        KeyCode::Char('k') | KeyCode::Up => Some(Motion::Up),
+        KeyCode::Char('h') | KeyCode::Left => Some(Motion::Left),
+        KeyCode::Char('l') | KeyCode::Right => Some(Motion::Right),
+        KeyCode::Char(' ') | KeyCode::PageDown | KeyCode::Char('f') => Some(Motion::PageDown),
+        KeyCode::Char('b') | KeyCode::PageUp => Some(Motion::PageUp),
+        KeyCode::Char('g') | KeyCode::Home => Some(Motion::FileStart),
+        KeyCode::Char('G') | KeyCode::End => Some(Motion::FileEnd),
+        _ => None,
+    };
+    if let Some(m) = motion {
+        editor.move_cursor(&m);
+        return Some(KeyResult::Consumed);
+    }
+    None
+}
+
+fn handle_misc(key: &KeyEvent, editor: &mut dyn EditorOps) -> KeyResult {
+    match key.code() {
+        KeyCode::Char('/') => KeyResult::OpenCommandLine(CommandLineState::new("/", "")),
+        KeyCode::Char('n') | KeyCode::Char('N') => {
+            editor.search_next();
+            KeyResult::Consumed
+        }
+        KeyCode::Char('q') => KeyResult::Quit,
+        _ => KeyResult::Ignored,
+    }
+}
+
 impl Keymap for ReadOnlyKeymap {
     fn handle_key(&mut self, key: &KeyEvent, editor: &mut dyn EditorOps, _commands: &dyn CommandRegistry) -> KeyResult {
-        match key.code() {
-            KeyCode::Char('j') | KeyCode::Down => {
-                editor.move_cursor(&Motion::Down);
-                KeyResult::Consumed
-            }
-            KeyCode::Char('k') | KeyCode::Up => {
-                editor.move_cursor(&Motion::Up);
-                KeyResult::Consumed
-            }
-            KeyCode::Char('h') | KeyCode::Left => {
-                editor.move_cursor(&Motion::Left);
-                KeyResult::Consumed
-            }
-            KeyCode::Char('l') | KeyCode::Right => {
-                editor.move_cursor(&Motion::Right);
-                KeyResult::Consumed
-            }
-            KeyCode::Char(' ') | KeyCode::PageDown | KeyCode::Char('f') => {
-                editor.move_cursor(&Motion::PageDown);
-                KeyResult::Consumed
-            }
-            KeyCode::Char('b') | KeyCode::PageUp => {
-                editor.move_cursor(&Motion::PageUp);
-                KeyResult::Consumed
-            }
-            KeyCode::Char('g') | KeyCode::Home => {
-                editor.move_cursor(&Motion::FileStart);
-                KeyResult::Consumed
-            }
-            KeyCode::Char('G') | KeyCode::End => {
-                editor.move_cursor(&Motion::FileEnd);
-                KeyResult::Consumed
-            }
-            KeyCode::Char('/') => KeyResult::OpenCommandLine(CommandLineState::new("/", "")),
-            KeyCode::Char('n') => {
-                editor.search_next();
-                KeyResult::Consumed
-            }
-            KeyCode::Char('N') => {
-                editor.search_next();
-                KeyResult::Consumed
-            }
-            KeyCode::Char('q') => KeyResult::Quit,
-            _ => KeyResult::Ignored,
+        if let Some(r) = handle_navigation(key, editor) {
+            return r;
         }
+        handle_misc(key, editor)
     }
 
     fn mode_name(&self) -> &str {

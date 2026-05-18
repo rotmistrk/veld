@@ -101,55 +101,62 @@ fn group_into_hunks(edits: &[Edit], old: &[&str], new: &[&str], context: usize) 
             i += 1;
             continue;
         }
-        let change_start = i;
-        let ctx_start = i.saturating_sub(context);
-        while i < edits.len() {
-            match edits[i] {
-                Edit::Equal(_, _) => {
-                    let run = edits[i..].iter().take_while(|e| matches!(e, Edit::Equal(_, _))).count();
-                    if run > context * 2 {
-                        i += context;
-                        break;
-                    }
-                    i += run;
-                }
-                _ => {
-                    i += 1;
-                }
-            }
-        }
-        let ctx_end = i.min(edits.len());
-        let (old_start, new_start) = match edits[ctx_start] {
-            Edit::Equal(ox, nx) => (ox, nx),
-            Edit::Delete(ox) => (ox, find_new_pos(edits, ctx_start)),
-            Edit::Insert(nx) => (find_old_pos(edits, ctx_start), nx),
-        };
-        let _ = change_start;
-        let mut hunk = Hunk::new(old_start, 0, new_start, 0);
-        let mut oc = 0usize;
-        let mut nc = 0usize;
-        for edit in &edits[ctx_start..ctx_end] {
-            match *edit {
-                Edit::Equal(ox, _) => {
-                    hunk.push_line(DiffLine::Context(old[ox].to_string()));
-                    oc += 1;
-                    nc += 1;
-                }
-                Edit::Delete(ox) => {
-                    hunk.push_line(DiffLine::Removed(old[ox].to_string()));
-                    oc += 1;
-                }
-                Edit::Insert(nx) => {
-                    hunk.push_line(DiffLine::Added(new[nx].to_string()));
-                    nc += 1;
-                }
-            }
-        }
-        hunk.old_count = oc;
-        hunk.new_count = nc;
-        hunks.push(hunk);
+        let (ctx_start, ctx_end) = find_hunk_boundaries(edits, i, context);
+        hunks.push(build_hunk(edits, old, new, ctx_start, ctx_end));
+        i = ctx_end;
     }
     hunks
+}
+
+fn find_hunk_boundaries(edits: &[Edit], start: usize, context: usize) -> (usize, usize) {
+    let ctx_start = start.saturating_sub(context);
+    let mut i = start;
+    while i < edits.len() {
+        match edits[i] {
+            Edit::Equal(_, _) => {
+                let run = edits[i..].iter().take_while(|e| matches!(e, Edit::Equal(_, _))).count();
+                if run > context * 2 {
+                    return (ctx_start, i + context);
+                }
+                i += run;
+            }
+            _ => {
+                i += 1;
+            }
+        }
+    }
+    (ctx_start, i.min(edits.len()))
+}
+
+fn build_hunk(edits: &[Edit], old: &[&str], new: &[&str], ctx_start: usize, ctx_end: usize) -> Hunk {
+    let (old_start, new_start) = match edits[ctx_start] {
+        Edit::Equal(ox, nx) => (ox, nx),
+        Edit::Delete(ox) => (ox, find_new_pos(edits, ctx_start)),
+        Edit::Insert(nx) => (find_old_pos(edits, ctx_start), nx),
+    };
+    let mut hunk = Hunk::new(old_start, 0, new_start, 0);
+    let mut oc = 0usize;
+    let mut nc = 0usize;
+    for edit in &edits[ctx_start..ctx_end] {
+        match *edit {
+            Edit::Equal(ox, _) => {
+                hunk.push_line(DiffLine::Context(old[ox].to_string()));
+                oc += 1;
+                nc += 1;
+            }
+            Edit::Delete(ox) => {
+                hunk.push_line(DiffLine::Removed(old[ox].to_string()));
+                oc += 1;
+            }
+            Edit::Insert(nx) => {
+                hunk.push_line(DiffLine::Added(new[nx].to_string()));
+                nc += 1;
+            }
+        }
+    }
+    hunk.old_count = oc;
+    hunk.new_count = nc;
+    hunk
 }
 
 fn find_new_pos(edits: &[Edit], from: usize) -> usize {

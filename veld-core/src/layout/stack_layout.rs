@@ -69,99 +69,79 @@ impl StackLayout {
             Gravity::NW | Gravity::W | Gravity::SW => 0,
             Gravity::N | Gravity::Center | Gravity::S => cross_total.saturating_sub(pref_cross) / 2,
             Gravity::NE | Gravity::E | Gravity::SE => cross_total.saturating_sub(pref_cross),
-            Gravity::Fill => 0, // handled above
+            Gravity::Fill => 0,
         };
         match self.orientation {
             Orientation::Horizontal => (Point::new(axis_offset, cross_offset), Size::new(axis_size, pref_cross)),
             Orientation::Vertical => (Point::new(cross_offset, axis_offset), Size::new(pref_cross, axis_size)),
         }
     }
-}
 
-impl Layout for StackLayout {
-    fn compute(&mut self, size: Size, hints: &[SizeHint]) -> LayoutResult {
-        let n = hints.len();
-        if n == 0 {
-            self.positions.clear();
-            return LayoutResult::new(Vec::new(), Vec::new());
+    fn compute_shrink_sizes(&self, mins: &[u16], total_min: u32, available: u16) -> Vec<u16> {
+        let n = mins.len();
+        if total_min == 0 {
+            return vec![0; n];
         }
-
-        let total_gap = self.gap.saturating_mul(n.saturating_sub(1) as u16);
-        let container = self.axis(size);
-        let cross_size = self.cross(size);
-        let available = container.saturating_sub(total_gap);
-
-        let mins: Vec<u16> = hints.iter().map(|h| self.axis(h.min())).collect();
-        let total_min: u32 = mins.iter().map(|&m| m as u32).sum();
-
-        let sizes: Vec<u16> = if available as u32 <= total_min {
-            // Proportional shrink
-            if total_min == 0 {
-                vec![0; n]
+        let mut result = Vec::with_capacity(n);
+        let mut remaining = available as u32;
+        let mut remaining_min = total_min;
+        for &m in mins {
+            let alloc = if remaining_min > 0 {
+                ((m as u32) * (available as u32) / total_min).min(remaining) as u16
             } else {
-                let mut result = Vec::with_capacity(n);
-                let mut remaining = available as u32;
-                let mut remaining_min = total_min;
-                for &m in &mins {
-                    let alloc = if remaining_min > 0 {
-                        ((m as u32) * (available as u32) / total_min).min(remaining) as u16
-                    } else {
-                        0
-                    };
-                    result.push(alloc);
-                    remaining = remaining.saturating_sub(alloc as u32);
-                    remaining_min = remaining_min.saturating_sub(m as u32);
-                }
-                result
-            }
-        } else {
-            let surplus = available as u32 - total_min;
-            let total_stretch: u32 = hints.iter().map(|h| self.stretch_val(h) as u32).sum();
-            let mut allocs = mins.clone();
+                0
+            };
+            result.push(alloc);
+            remaining = remaining.saturating_sub(alloc as u32);
+            remaining_min = remaining_min.saturating_sub(m as u32);
+        }
+        result
+    }
 
-            if total_stretch > 0 {
-                let mut remaining_surplus = surplus;
-                let mut remaining_stretch = total_stretch;
-                for (i, h) in hints.iter().enumerate() {
-                    let sw = self.stretch_val(h) as u32;
-                    if sw == 0 {
-                        continue;
-                    }
-                    let share = (sw * remaining_surplus / remaining_stretch).min(remaining_surplus);
-                    let max_add = self
-                        .axis_max(h)
-                        .map(|mx| (mx as u32).saturating_sub(mins[i] as u32))
-                        .unwrap_or(u32::MAX);
-                    let add = share.min(max_add);
-                    allocs[i] = mins[i].saturating_add(add as u16);
-                    remaining_surplus = remaining_surplus.saturating_sub(add);
-                    remaining_stretch = remaining_stretch.saturating_sub(sw);
-                }
-                // Distribute leftover to last stretchable
-                if remaining_surplus > 0 {
-                    for i in (0..n).rev() {
-                        if self.stretch_val(&hints[i]) > 0 && self.axis_max(&hints[i]).is_none() {
-                            allocs[i] = allocs[i].saturating_add(remaining_surplus.min(u16::MAX as u32) as u16);
-                            break;
-                        }
-                    }
+    fn distribute_stretch(&self, mins: &[u16], hints: &[SizeHint], surplus: u32) -> Vec<u16> {
+        let n = mins.len();
+        let total_stretch: u32 = hints.iter().map(|h| self.stretch_val(h) as u32).sum();
+        let mut allocs = mins.to_vec();
+        if total_stretch == 0 {
+            return allocs;
+        }
+        let mut remaining_surplus = surplus;
+        let mut remaining_stretch = total_stretch;
+        for (i, h) in hints.iter().enumerate() {
+            let sw = self.stretch_val(h) as u32;
+            if sw == 0 {
+                continue;
+            }
+            let share = (sw * remaining_surplus / remaining_stretch).min(remaining_surplus);
+            let max_add = self
+                .axis_max(h)
+                .map(|mx| (mx as u32).saturating_sub(mins[i] as u32))
+                .unwrap_or(u32::MAX);
+            let add = share.min(max_add);
+            allocs[i] = mins[i].saturating_add(add as u16);
+            remaining_surplus = remaining_surplus.saturating_sub(add);
+            remaining_stretch = remaining_stretch.saturating_sub(sw);
+        }
+        if remaining_surplus > 0 {
+            for i in (0..n).rev() {
+                if self.stretch_val(&hints[i]) > 0 && self.axis_max(&hints[i]).is_none() {
+                    allocs[i] = allocs[i].saturating_add(remaining_surplus.min(u16::MAX as u32) as u16);
+                    break;
                 }
             }
-            allocs
-        };
+        }
+        allocs
+    }
 
-        // Build positions and slots
-        self.positions.clear();
+    fn build_slots(&self, sizes: &[u16], hints: &[SizeHint], cross_size: u16) -> (Vec<SlotGeometry>, Vec<LineSegment>) {
+        let n = sizes.len();
         let mut slots = Vec::with_capacity(n);
         let mut lines = Vec::new();
         let mut offset: u16 = 0;
-
         for (i, &child_size) in sizes.iter().enumerate() {
-            self.positions.push(offset as i16);
             let (origin, slot_size) = self.apply_gravity(offset, child_size, cross_size, &hints[i]);
             slots.push(SlotGeometry::new(origin, slot_size));
             offset = offset.saturating_add(child_size);
-
             if i < n - 1 && self.gap > 0 {
                 let line_pos = offset as i16;
                 let seg = match self.orientation {
@@ -186,7 +166,42 @@ impl Layout for StackLayout {
                 offset = offset.saturating_add(self.gap);
             }
         }
+        (slots, lines)
+    }
+}
 
+impl Layout for StackLayout {
+    fn compute(&mut self, size: Size, hints: &[SizeHint]) -> LayoutResult {
+        let n = hints.len();
+        if n == 0 {
+            self.positions.clear();
+            return LayoutResult::new(Vec::new(), Vec::new());
+        }
+
+        let total_gap = self.gap.saturating_mul(n.saturating_sub(1) as u16);
+        let container = self.axis(size);
+        let cross_size = self.cross(size);
+        let available = container.saturating_sub(total_gap);
+
+        let mins: Vec<u16> = hints.iter().map(|h| self.axis(h.min())).collect();
+        let total_min: u32 = mins.iter().map(|&m| m as u32).sum();
+
+        let sizes = if available as u32 <= total_min {
+            self.compute_shrink_sizes(&mins, total_min, available)
+        } else {
+            let surplus = available as u32 - total_min;
+            self.distribute_stretch(&mins, hints, surplus)
+        };
+
+        self.positions.clear();
+        let mut offset: u16 = 0;
+        for &child_size in &sizes {
+            self.positions.push(offset as i16);
+            offset = offset.saturating_add(child_size);
+            offset = offset.saturating_add(self.gap);
+        }
+
+        let (slots, lines) = self.build_slots(&sizes, hints, cross_size);
         LayoutResult::new(slots, lines)
     }
 
@@ -194,7 +209,6 @@ impl Layout for StackLayout {
         if index + 1 >= self.positions.len() {
             return None;
         }
-        // Separator is between child[index] end and child[index+1] start
         Some(self.positions[index + 1] - self.gap as i16)
     }
 

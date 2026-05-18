@@ -32,7 +32,35 @@ impl EditorView {
         let (first_line, last_line) = self.viewport.visible_line_range(self.wrap_layout.as_ref());
         let highlights = self.get_highlights(first_line, last_line);
         let total_lines = self.editor.buffer().line_count();
+        self.draw_visible_lines(
+            buf,
+            first_line,
+            last_line,
+            draw_height,
+            text_width,
+            &highlights,
+            focused,
+        );
+        if self.config.show_scrollbar_v() && draw_height > 0 {
+            self.draw_scrollbar(buf, w - 1, draw_height, first_line, total_lines);
+        }
+        if self.command_line_active && h > 0 {
+            self.draw_command_line(buf, h - 1, w);
+        }
+    }
 
+    #[allow(clippy::too_many_arguments)]
+    fn draw_visible_lines(
+        &self,
+        buf: &mut dyn Drawable,
+        first_line: usize,
+        last_line: usize,
+        draw_height: u16,
+        text_width: u16,
+        highlights: &[Vec<HighlightSpan>],
+        focused: bool,
+    ) {
+        let cursor = self.editor.cursor();
         let mut phys_row: u16 = 0;
         for line_idx in first_line..=last_line {
             if phys_row >= draw_height {
@@ -49,44 +77,66 @@ impl EditorView {
                 if phys_row >= draw_height {
                     break;
                 }
-                let is_cur = focused && cursor.line() == line_idx;
-                if self.config.show_current_line() && is_cur {
-                    buf.set_style(StyleId::CURRENT_LINE);
-                    for x in self.gutter_width..self.gutter_width + text_width {
-                        buf.put_char(Point::new(x, phys_row), ' ');
-                    }
-                }
-                if self.config.show_line_numbers() {
-                    self.draw_gutter(buf, phys_row, line_idx, sub_row, is_cur);
-                }
-                let cs = sub_row * (text_width as usize);
-                let ce = (cs + text_width as usize).min(chars.len());
-                self.draw_line_segment(buf, phys_row, &chars, cs, ce, text_width, &hl_spans, line_idx, focused);
-                if self.config.show_indent_guides() {
-                    self.draw_indent_guides(buf, phys_row, &chars, cs, text_width);
-                }
-                if let Some(rc) = self.config.show_ruler() {
-                    let rx = rc.saturating_sub(cs as u16);
-                    if rx < text_width {
-                        buf.set_style(StyleId::RULER);
-                        buf.put_char(Point::new(self.gutter_width + rx, phys_row), '│');
-                    }
-                }
-                if self.config.show_invisible_chars() && sub_row == rows_for_line - 1 {
-                    let ep = chars.len().saturating_sub(cs);
-                    if (ep as u16) < text_width {
-                        buf.set_style(StyleId::INVISIBLE);
-                        buf.put_char(Point::new(self.gutter_width + ep as u16, phys_row), '¶');
-                    }
-                }
+                self.draw_physical_row(
+                    buf,
+                    phys_row,
+                    line_idx,
+                    sub_row,
+                    &chars,
+                    text_width,
+                    &hl_spans,
+                    rows_for_line,
+                    focused,
+                    cursor,
+                );
                 phys_row += 1;
             }
         }
-        if self.config.show_scrollbar_v() && draw_height > 0 {
-            self.draw_scrollbar(buf, w - 1, draw_height, first_line, total_lines);
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn draw_physical_row(
+        &self,
+        buf: &mut dyn Drawable,
+        phys_row: u16,
+        line_idx: usize,
+        sub_row: usize,
+        chars: &[char],
+        text_width: u16,
+        hl_spans: &[HighlightSpan],
+        rows_for_line: usize,
+        focused: bool,
+        cursor: veld_edit::cursor::Cursor,
+    ) {
+        let is_cur = focused && cursor.line() == line_idx;
+        if self.config.show_current_line() && is_cur {
+            buf.set_style(StyleId::CURRENT_LINE);
+            for x in self.gutter_width..self.gutter_width + text_width {
+                buf.put_char(Point::new(x, phys_row), ' ');
+            }
         }
-        if self.command_line_active && h > 0 {
-            self.draw_command_line(buf, h - 1, w);
+        if self.config.show_line_numbers() {
+            self.draw_gutter(buf, phys_row, line_idx, sub_row, is_cur);
+        }
+        let cs = sub_row * (text_width as usize);
+        let ce = (cs + text_width as usize).min(chars.len());
+        self.draw_line_segment(buf, phys_row, chars, cs, ce, text_width, hl_spans, line_idx, focused);
+        if self.config.show_indent_guides() {
+            self.draw_indent_guides(buf, phys_row, chars, cs, text_width);
+        }
+        if let Some(rc) = self.config.show_ruler() {
+            let rx = rc.saturating_sub(cs as u16);
+            if rx < text_width {
+                buf.set_style(StyleId::RULER);
+                buf.put_char(Point::new(self.gutter_width + rx, phys_row), '│');
+            }
+        }
+        if self.config.show_invisible_chars() && sub_row == rows_for_line - 1 {
+            let ep = chars.len().saturating_sub(cs);
+            if (ep as u16) < text_width {
+                buf.set_style(StyleId::INVISIBLE);
+                buf.put_char(Point::new(self.gutter_width + ep as u16, phys_row), '¶');
+            }
         }
     }
 
@@ -155,97 +205,6 @@ impl EditorView {
             buf.set_style(s);
             buf.put_char(Point::new(col, row), '│');
         }
-        buf.set_style(StyleId::DEFAULT);
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    fn draw_line_segment(
-        &self,
-        buf: &mut dyn Drawable,
-        row: u16,
-        chars: &[char],
-        col_start: usize,
-        col_end: usize,
-        text_width: u16,
-        hl_spans: &[HighlightSpan],
-        line_idx: usize,
-        focused: bool,
-    ) {
-        let gw = self.gutter_width;
-        let sel = self.editor.selection();
-        let cursor = self.editor.cursor();
-        let invis = self.config.show_invisible_chars();
-        for (i, &ch) in chars[col_start..col_end].iter().enumerate() {
-            let col = col_start + i;
-            let x = gw + i as u16;
-            buf.set_style(self.style_for_char(col, line_idx, hl_spans, sel, cursor, focused));
-            let display = if invis && ch == ' ' {
-                '·'
-            } else if invis && ch == '\t' {
-                '→'
-            } else {
-                ch
-            };
-            buf.put_char(Point::new(x, row), display);
-        }
-        if focused && cursor.line() == line_idx {
-            let cc = cursor.col();
-            if cc >= col_start && cc <= col_end {
-                let rel = cc - col_start;
-                if (rel as u16) < text_width {
-                    buf.set_style(StyleId::CURSOR);
-                    buf.put_char(Point::new(gw + rel as u16, row), chars.get(cc).copied().unwrap_or(' '));
-                }
-            }
-        }
-        buf.set_style(StyleId::DEFAULT);
-    }
-
-    fn style_for_char(
-        &self,
-        col: usize,
-        line: usize,
-        hl_spans: &[HighlightSpan],
-        sel: Option<veld_edit::selection::Selection>,
-        _cursor: veld_edit::cursor::Cursor,
-        focused: bool,
-    ) -> StyleId {
-        if let Some(s) = sel {
-            let (start, end) = (s.start(), s.end());
-            let in_sel = if line > start.line() && line < end.line() {
-                true
-            } else if line == start.line() && line == end.line() {
-                col >= start.col() && col < end.col()
-            } else if line == start.line() {
-                col >= start.col()
-            } else if line == end.line() {
-                col < end.col()
-            } else {
-                false
-            };
-            if in_sel {
-                return StyleId::SELECTION;
-            }
-        }
-        for span in hl_spans {
-            if col >= span.start() && col < span.end() {
-                return span.style();
-            }
-        }
-        if focused && self.config.show_current_line() && line == self.editor.cursor().line() {
-            return StyleId::CURRENT_LINE;
-        }
-        StyleId::DEFAULT
-    }
-
-    fn draw_command_line(&self, buf: &mut dyn Drawable, row: u16, width: u16) {
-        buf.set_style(StyleId::DEFAULT);
-        let text = format!("{}{}", self.command_line_prompt, self.command_line_input);
-        let display: String = text.chars().take(width as usize).collect();
-        buf.print(Point::new(0, row), &display);
-        let cx = text.chars().count().min(width as usize - 1);
-        buf.set_style(StyleId::CURSOR);
-        buf.put_char(Point::new(cx as u16, row), ' ');
         buf.set_style(StyleId::DEFAULT);
     }
 }

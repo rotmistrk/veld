@@ -34,6 +34,15 @@ impl NormalResult {
             last_find: None,
         }
     }
+
+    fn ignored() -> Self {
+        Self {
+            mode: VimMode::Normal,
+            result: KeyResult::Ignored,
+            pending: None,
+            last_find: None,
+        }
+    }
 }
 
 /// Resolve a char to a motion (for operator+motion combos).
@@ -68,186 +77,173 @@ pub fn char_to_motion(ch: char, ctrl: bool) -> Option<Motion> {
 
 /// Handle a key in normal mode (no pending operator).
 pub fn handle(key: &KeyEvent, editor: &mut dyn EditorOps, last_find: &Option<(char, FindDir)>) -> NormalResult {
-    let ctrl = key.modifiers().ctrl();
-
-    if ctrl {
-        match key.code() {
-            KeyCode::Char('f') => {
-                editor.move_cursor(&Motion::PageDown);
-                return NormalResult::consumed(VimMode::Normal);
-            }
-            KeyCode::Char('b') => {
-                editor.move_cursor(&Motion::PageUp);
-                return NormalResult::consumed(VimMode::Normal);
-            }
-            KeyCode::Char('d') => {
-                editor.move_cursor(&Motion::HalfPageDown);
-                return NormalResult::consumed(VimMode::Normal);
-            }
-            KeyCode::Char('u') => {
-                editor.move_cursor(&Motion::HalfPageUp);
-                return NormalResult::consumed(VimMode::Normal);
-            }
-            KeyCode::Char('r') => {
-                editor.redo();
-                return NormalResult::consumed(VimMode::Normal);
-            }
-            _ => {}
-        }
-        return NormalResult {
-            mode: VimMode::Normal,
-            result: KeyResult::Ignored,
-            pending: None,
-            last_find: None,
-        };
+    if key.modifiers().ctrl() {
+        return handle_ctrl(key, editor);
     }
 
     let ch = match key.code() {
         KeyCode::Char(c) => c,
         KeyCode::Esc => return NormalResult::consumed(VimMode::Normal),
-        _ => {
-            return NormalResult {
-                mode: VimMode::Normal,
-                result: KeyResult::Ignored,
-                pending: None,
-                last_find: None,
-            }
-        }
+        _ => return NormalResult::ignored(),
     };
 
+    if let Some(r) = handle_motion_char(ch, editor) {
+        return r;
+    }
+    if let Some(r) = handle_insert_entry(ch, editor) {
+        return r;
+    }
+    if let Some(r) = handle_operator_char(ch, editor) {
+        return r;
+    }
+    handle_misc_char(ch, editor, last_find)
+}
+
+fn handle_ctrl(key: &KeyEvent, editor: &mut dyn EditorOps) -> NormalResult {
+    match key.code() {
+        KeyCode::Char('f') => {
+            editor.move_cursor(&Motion::PageDown);
+            NormalResult::consumed(VimMode::Normal)
+        }
+        KeyCode::Char('b') => {
+            editor.move_cursor(&Motion::PageUp);
+            NormalResult::consumed(VimMode::Normal)
+        }
+        KeyCode::Char('d') => {
+            editor.move_cursor(&Motion::HalfPageDown);
+            NormalResult::consumed(VimMode::Normal)
+        }
+        KeyCode::Char('u') => {
+            editor.move_cursor(&Motion::HalfPageUp);
+            NormalResult::consumed(VimMode::Normal)
+        }
+        KeyCode::Char('r') => {
+            editor.redo();
+            NormalResult::consumed(VimMode::Normal)
+        }
+        _ => NormalResult::ignored(),
+    }
+}
+
+fn handle_motion_char(ch: char, editor: &mut dyn EditorOps) -> Option<NormalResult> {
     match ch {
         'h' | 'j' | 'k' | 'l' | 'w' | 'b' | 'e' | '0' | '$' | '^' | 'G' | '{' | '}' | '%' => {
             if let Some(m) = char_to_motion(ch, false) {
                 editor.move_cursor(&m);
             }
-            NormalResult::consumed(VimMode::Normal)
+            Some(NormalResult::consumed(VimMode::Normal))
         }
-        'i' => NormalResult::consumed(VimMode::Insert),
+        _ => None,
+    }
+}
+
+fn handle_insert_entry(ch: char, editor: &mut dyn EditorOps) -> Option<NormalResult> {
+    match ch {
+        'i' => Some(NormalResult::consumed(VimMode::Insert)),
         'a' => {
             editor.move_cursor(&Motion::Right);
-            NormalResult::consumed(VimMode::Insert)
+            Some(NormalResult::consumed(VimMode::Insert))
         }
         'I' => {
             editor.move_cursor(&Motion::FirstNonBlank);
-            NormalResult::consumed(VimMode::Insert)
+            Some(NormalResult::consumed(VimMode::Insert))
         }
         'A' => {
             editor.move_cursor(&Motion::LineEnd);
-            NormalResult::consumed(VimMode::Insert)
+            Some(NormalResult::consumed(VimMode::Insert))
         }
         'o' => {
             editor.move_cursor(&Motion::LineEnd);
             editor.newline();
-            NormalResult::consumed(VimMode::Insert)
+            Some(NormalResult::consumed(VimMode::Insert))
         }
         'O' => {
             editor.move_cursor(&Motion::LineStart);
             editor.newline();
             editor.move_cursor(&Motion::Up);
-            NormalResult::consumed(VimMode::Insert)
+            Some(NormalResult::consumed(VimMode::Insert))
         }
-        'v' => NormalResult::consumed(VimMode::Visual),
+        _ => None,
+    }
+}
+
+fn handle_operator_char(ch: char, editor: &mut dyn EditorOps) -> Option<NormalResult> {
+    match ch {
+        'v' => Some(NormalResult::consumed(VimMode::Visual)),
         'V' => {
             editor.select_line();
-            NormalResult::consumed(VimMode::VisualLine)
+            Some(NormalResult::consumed(VimMode::VisualLine))
         }
-        'd' => NormalResult::with_pending(Pending::Operator('d')),
-        'c' => NormalResult::with_pending(Pending::Operator('c')),
-        'y' => NormalResult::with_pending(Pending::Operator('y')),
-        '>' => NormalResult::with_pending(Pending::Operator('>')),
-        '<' => NormalResult::with_pending(Pending::Operator('<')),
+        'd' => Some(NormalResult::with_pending(Pending::Operator('d'))),
+        'c' => Some(NormalResult::with_pending(Pending::Operator('c'))),
+        'y' => Some(NormalResult::with_pending(Pending::Operator('y'))),
+        '>' => Some(NormalResult::with_pending(Pending::Operator('>'))),
+        '<' => Some(NormalResult::with_pending(Pending::Operator('<'))),
         'D' => {
             editor.delete(&Motion::LineEnd);
-            NormalResult::consumed(VimMode::Normal)
+            Some(NormalResult::consumed(VimMode::Normal))
         }
         'C' => {
             editor.delete(&Motion::LineEnd);
-            NormalResult::consumed(VimMode::Insert)
+            Some(NormalResult::consumed(VimMode::Insert))
         }
         'x' => {
             editor.delete(&Motion::Right);
-            NormalResult::consumed(VimMode::Normal)
+            Some(NormalResult::consumed(VimMode::Normal))
         }
-        'r' => NormalResult::with_pending(Pending::Replace),
-        'p' => {
-            // Paste after — handled at VimKeymap level with register
-            NormalResult::consumed(VimMode::Normal)
-        }
-        'P' => NormalResult::consumed(VimMode::Normal),
+        'r' => Some(NormalResult::with_pending(Pending::Replace)),
+        _ => None,
+    }
+}
+
+fn open_cmd_line(prefix: &str) -> NormalResult {
+    NormalResult {
+        mode: VimMode::Normal,
+        result: KeyResult::OpenCommandLine(CommandLineState::new(prefix, "")),
+        pending: None,
+        last_find: None,
+    }
+}
+
+fn handle_misc_char(ch: char, editor: &mut dyn EditorOps, last_find: &Option<(char, FindDir)>) -> NormalResult {
+    match ch {
+        'p' | 'P' | '~' | '.' => NormalResult::consumed(VimMode::Normal),
         'u' => {
             editor.undo();
             NormalResult::consumed(VimMode::Normal)
         }
         'J' => {
-            // Join lines: move to end, delete the newline
             editor.move_cursor(&Motion::LineEnd);
             editor.delete(&Motion::Right);
-            // Insert a space
             editor.insert_char(' ');
             NormalResult::consumed(VimMode::Normal)
         }
-        '~' => {
-            // Toggle case of char under cursor
-            NormalResult::consumed(VimMode::Normal)
-        }
-        'n' => {
+        'n' | 'N' => {
             editor.search_next();
             NormalResult::consumed(VimMode::Normal)
         }
-        'N' => {
-            // search_next in reverse — not directly supported, just call search_next
-            editor.search_next();
-            NormalResult::consumed(VimMode::Normal)
-        }
-        ':' => NormalResult {
-            mode: VimMode::Normal,
-            result: KeyResult::OpenCommandLine(CommandLineState::new(":", "")),
-            pending: None,
-            last_find: None,
-        },
-        '/' => NormalResult {
-            mode: VimMode::Normal,
-            result: KeyResult::OpenCommandLine(CommandLineState::new("/", "")),
-            pending: None,
-            last_find: None,
-        },
-        '?' => NormalResult {
-            mode: VimMode::Normal,
-            result: KeyResult::OpenCommandLine(CommandLineState::new("?", "")),
-            pending: None,
-            last_find: None,
-        },
+        ':' => open_cmd_line(":"),
+        '/' => open_cmd_line("/"),
+        '?' => open_cmd_line("?"),
         'f' => NormalResult::with_pending(Pending::Find(FindDir::Forward)),
         'F' => NormalResult::with_pending(Pending::Find(FindDir::Backward)),
         't' => NormalResult::with_pending(Pending::Till(FindDir::Forward)),
         'T' => NormalResult::with_pending(Pending::Till(FindDir::Backward)),
-        ';' => {
-            if let Some((ch, dir)) = last_find {
-                let motion = match dir {
-                    FindDir::Forward => Motion::FindChar(*ch, Direction::Forward),
-                    FindDir::Backward => Motion::FindChar(*ch, Direction::Backward),
-                };
-                editor.move_cursor(&motion);
-            }
-            NormalResult::consumed(VimMode::Normal)
-        }
-        ',' => {
-            if let Some((ch, dir)) = last_find {
-                let motion = match dir {
-                    FindDir::Forward => Motion::FindChar(*ch, Direction::Backward),
-                    FindDir::Backward => Motion::FindChar(*ch, Direction::Forward),
-                };
-                editor.move_cursor(&motion);
-            }
-            NormalResult::consumed(VimMode::Normal)
-        }
+        ';' => handle_repeat_find(editor, last_find, false),
+        ',' => handle_repeat_find(editor, last_find, true),
         'g' => NormalResult::with_pending(Pending::G),
-        '.' => NormalResult::consumed(VimMode::Normal), // dot-repeat handled at VimKeymap level
-        _ => NormalResult {
-            mode: VimMode::Normal,
-            result: KeyResult::Ignored,
-            pending: None,
-            last_find: None,
-        },
+        _ => NormalResult::ignored(),
     }
+}
+
+fn handle_repeat_find(editor: &mut dyn EditorOps, last_find: &Option<(char, FindDir)>, reverse: bool) -> NormalResult {
+    if let Some((ch, dir)) = last_find {
+        let (fwd, bwd) = (Direction::Forward, Direction::Backward);
+        let motion = match (dir, reverse) {
+            (FindDir::Forward, false) | (FindDir::Backward, true) => Motion::FindChar(*ch, fwd),
+            (FindDir::Forward, true) | (FindDir::Backward, false) => Motion::FindChar(*ch, bwd),
+        };
+        editor.move_cursor(&motion);
+    }
+    NormalResult::consumed(VimMode::Normal)
 }

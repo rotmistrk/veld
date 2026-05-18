@@ -34,6 +34,7 @@ pub mod shared_buffer;
 mod shared_buffer_tests;
 pub mod undo;
 pub mod viewport;
+mod word_motion;
 pub mod wrap;
 
 #[cfg(test)]

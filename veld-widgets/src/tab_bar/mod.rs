@@ -1,11 +1,8 @@
 //! TabBar — configurable tab bar with pluggable ordering and overflow.
 
-use veld_core::drawable::Drawable;
-use veld_core::event::{Event, HandleResult, KeyCode, KeyEvent, ViewOptions};
-use veld_core::geometry::{Point, Size};
-use veld_core::layout::{SizeHint, Stretch};
-use veld_core::leaf::LeafContent;
-use veld_core::style::StyleId;
+mod leaf;
+
+use veld_core::event::{HandleResult, KeyCode, KeyEvent};
 
 use crate::tab_order::{FixedOrder, TabOrder};
 
@@ -184,84 +181,5 @@ impl TabBar {
         } else {
             HandleResult::Ignored
         }
-    }
-}
-
-impl LeafContent for TabBar {
-    fn draw(&mut self, buf: &mut dyn Drawable, size: Size, _focused: bool) {
-        self.width = size.w();
-        if self.tabs.is_empty() {
-            buf.set_style(StyleId::DEFAULT);
-            buf.print(Point::new(0, 0), "│");
-            return;
-        }
-        let mut x: u16 = 0;
-        let mut num = 0u16;
-        for &idx in &self.order {
-            let tab = &self.tabs[idx];
-            let is_active = idx == self.active;
-            buf.set_style(if is_active {
-                StyleId::SELECTION
-            } else {
-                StyleId::DEFAULT
-            });
-            buf.print(Point::new(x, 0), "│");
-            x += 1;
-            if x >= self.width {
-                break;
-            }
-            if self.show_index && !is_active {
-                num += 1;
-                if num <= 9 {
-                    let ns = format!("{num}:");
-                    buf.print(Point::new(x, 0), &ns);
-                    x += ns.len() as u16;
-                }
-            }
-            let max_label = (self.width - x).saturating_sub(3) as usize;
-            let label = if tab.label.len() > max_label {
-                &tab.label[..max_label]
-            } else {
-                &tab.label
-            };
-            buf.print(Point::new(x, 0), label);
-            x += label.len() as u16;
-            if tab.dirty {
-                buf.print(Point::new(x, 0), " •");
-                x += 2;
-            }
-            if x >= self.width.saturating_sub(2) {
-                // Overflow
-                let hidden = self.order.len() - self.order.iter().position(|&i| i == idx).unwrap_or(0) - 1;
-                if hidden > 0 {
-                    buf.set_style(StyleId::DEFAULT);
-                    let ind = format!("│▾{hidden}");
-                    buf.print(Point::new(x, 0), &ind);
-                }
-                return;
-            }
-        }
-        buf.set_style(StyleId::DEFAULT);
-        buf.print(Point::new(x, 0), "│");
-    }
-
-    fn handle_event(&mut self, event: &Event) -> HandleResult {
-        match event {
-            Event::Key(key) => self.handle_key(key),
-            _ => HandleResult::Ignored,
-        }
-    }
-
-    fn size_hint(&self) -> SizeHint {
-        SizeHint::new(
-            Size::new(1, 1),
-            Size::new(u16::MAX, 1),
-            Some(Size::new(u16::MAX, 1)),
-            Stretch::new(1, 0),
-        )
-    }
-
-    fn options(&self) -> ViewOptions {
-        ViewOptions::focusable()
     }
 }
