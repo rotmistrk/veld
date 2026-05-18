@@ -4,8 +4,10 @@
 mod tests {
     use serde_json::json;
 
+    use crate::editor_tools::all_editor_tools;
     use crate::jsonrpc::{Request, RequestId, Response};
     use crate::protocol::{InitializeParams, ToolCallParams, ToolCallResult, ToolDefinition};
+    use crate::tool::Tool;
 
     #[test]
     fn request_roundtrip() {
@@ -64,5 +66,36 @@ mod tests {
     fn initialize_params_deserialize() {
         let raw = json!({"protocolVersion": "2024-11-05", "clientInfo": {"name": "test"}});
         let _params: InitializeParams = serde_json::from_value(raw).unwrap();
+    }
+
+    #[test]
+    fn all_editor_tools_registered() {
+        let tools = all_editor_tools();
+        assert_eq!(tools.len(), 6);
+        let names: Vec<&str> = tools.iter().map(|t| t.name()).collect();
+        assert!(names.contains(&"get_text"));
+        assert!(names.contains(&"set_text"));
+        assert!(names.contains(&"get_cursor"));
+        assert!(names.contains(&"set_cursor"));
+        assert!(names.contains(&"get_diagnostics"));
+        assert!(names.contains(&"apply_edit"));
+    }
+
+    #[test]
+    fn editor_tools_have_schemas() {
+        let tools = all_editor_tools();
+        for tool in &tools {
+            let schema = tool.input_schema();
+            assert_eq!(schema["type"], "object");
+        }
+    }
+
+    #[test]
+    fn editor_tools_return_not_connected() {
+        let tools = all_editor_tools();
+        for tool in &tools {
+            let result = tool.execute(json!({}));
+            assert!(result.is_error());
+        }
     }
 }
