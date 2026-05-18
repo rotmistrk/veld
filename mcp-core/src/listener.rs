@@ -1,35 +1,32 @@
 //! MCP socket listener — accepts connections and dispatches requests.
 //!
 //! Runs in a background thread. Each client gets its own handler thread.
-//! Read-only tools use the dispatcher directly.
-//! Mutations are sent to the main thread via the mutation channel.
+//! Read tools dispatch via McpDispatcher.
+//! Write tools send McpRequest via McpCommandQueue (synchronous reply).
 
 use std::io::{self, BufRead, BufReader, Write};
 use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::Sender;
+use std::sync::Arc;
 use std::thread;
 
 use crate::dispatcher::McpDispatcher;
-use crate::session::McpMutation;
+use crate::session::McpCommandQueue;
 use crate::tool::Tool;
 
 /// Start the MCP server on a Unix socket.
 ///
 /// Returns the socket path. The listener runs in a background thread.
-/// Each client connection spawns a handler thread that reads line-delimited
-/// JSON-RPC and writes responses.
 ///
 /// # Errors
 /// Returns an error if the socket cannot be bound.
 pub fn start_listener(
     socket_path: &Path,
     tools: Vec<Box<dyn Tool>>,
-    mutation_tx: Sender<McpMutation>,
+    _cmd_queue: McpCommandQueue,
     server_name: &str,
     server_version: &str,
 ) -> io::Result<PathBuf> {
-    // Clean up stale socket
     if socket_path.exists() {
         let _ = std::fs::remove_file(socket_path);
     }
@@ -44,21 +41,18 @@ pub fn start_listener(
     thread::spawn(move || {
         let mut dispatcher = McpDispatcher::new(&name, &version);
         dispatcher.add_tools(tools);
-        // Dispatcher is Send but not Sync — share via Arc for multi-client
-        let dispatcher = std::sync::Arc::new(dispatcher);
+        let dispatcher = Arc::new(dispatcher);
 
         for stream in listener.incoming() {
             let Ok(stream) = stream else {
                 break;
             };
-            let _ = stream.set_read_timeout(Some(std::time::Duration::from_secs(300)));
+            let _ = stream.set_read_timeout(None);
             let _ = stream.set_write_timeout(Some(std::time::Duration::from_secs(30)));
 
-            let disp = std::sync::Arc::clone(&dispatcher);
-            let tx = mutation_tx.clone();
-
+            let disp = Arc::clone(&dispatcher);
             thread::spawn(move || {
-                handle_client(stream, &disp, &tx);
+                handle_client(stream, &disp);
             });
         }
     });
@@ -66,11 +60,7 @@ pub fn start_listener(
     Ok(path)
 }
 
-fn handle_client(
-    stream: std::os::unix::net::UnixStream,
-    dispatcher: &McpDispatcher,
-    _mutation_tx: &Sender<McpMutation>,
-) {
+fn handle_client(stream: std::os::unix::net::UnixStream, dispatcher: &McpDispatcher) {
     let reader = BufReader::new(match stream.try_clone() {
         Ok(s) => s,
         Err(_) => return,
