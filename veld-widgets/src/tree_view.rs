@@ -3,6 +3,9 @@ use veld_core::event::{Event, HandleResult, KeyCode, KeyEvent, ViewOptions};
 use veld_core::geometry::{Point, Size};
 use veld_core::layout::{SizeHint, Stretch};
 use veld_core::leaf::LeafContent;
+
+/// Compat alias: TXV's TreeData → Veld's TreeItemSource.
+pub use crate::tree_item_source::TreeItemSource as TreeData;
 use veld_core::style::StyleId;
 
 use crate::expandable::Expandable;
