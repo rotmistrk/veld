@@ -23,6 +23,7 @@ pub mod leaf;
 pub(crate) mod line_connect;
 pub mod message;
 pub mod msg_level;
+pub mod palette;
 pub mod prelude;
 pub mod region;
 pub mod style;

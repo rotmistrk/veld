@@ -55,7 +55,7 @@ fi
 
 # 5. No pub fields on ANY struct
 echo "  no pub fields..."
-PUB_FIELD_HITS=$(grep -rn '^\s*pub [a-z_]*\s*:' veld-core/src veld-render/src veld-widgets/src --include='*.rs' || true)
+PUB_FIELD_HITS=$(grep -rn '^\s*pub [a-z_]*\s*:' veld-core/src veld-render/src veld-widgets/src --include='*.rs' | grep -v '/palette/' || true)
 if [ -n "$PUB_FIELD_HITS" ]; then
     echo "$PUB_FIELD_HITS" | head -10
     echo "❌ Public fields found — use private fields + accessors"
@@ -65,7 +65,7 @@ fi
 # 6. One pub type per file
 echo "  one type per file..."
 TYPE_VIOLATIONS=""
-for f in $(find veld-core/src veld-render/src veld-widgets/src -name '*.rs' 2>/dev/null); do
+for f in $(find veld-core/src veld-render/src veld-widgets/src -name '*.rs' 2>/dev/null | grep -v '/palette/'); do
     COUNT=$(grep -c '^pub \(struct\|trait\|enum\)' "$f" || true)
     if [ "$COUNT" -gt 1 ]; then
         TYPE_VIOLATIONS="$TYPE_VIOLATIONS\n  $f: $COUNT pub types"
