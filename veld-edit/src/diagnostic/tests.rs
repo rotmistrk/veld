@@ -3,7 +3,7 @@
 #[cfg(test)]
 mod tests {
     use crate::decoration::TextRange;
-    use crate::diagnostic::{Diagnostic, DiagnosticSet, Severity};
+    use crate::diagnostic::{decorations_from_diagnostics, Diagnostic, DiagnosticSet, Severity};
 
     #[test]
     fn severity_ordering() {
@@ -58,5 +58,27 @@ mod tests {
         assert!(set.is_empty());
         assert_eq!(set.error_count(), 0);
         assert_eq!(set.by_line(0).len(), 0);
+    }
+
+    #[test]
+    fn decorations_from_diagnostics_produces_pairs() {
+        let mut set = DiagnosticSet::new();
+        set.add(Diagnostic::new(
+            TextRange::single_line(2, 5, 10),
+            Severity::Error,
+            "err",
+        ));
+        set.add(Diagnostic::new(
+            TextRange::single_line(4, 0, 3),
+            Severity::Warning,
+            "warn",
+        ));
+
+        let decs = decorations_from_diagnostics(&set, 1000);
+        // 2 diagnostics → 2 underlines + 2 gutter markers = 4 decorations
+        assert_eq!(decs.len(), 4);
+        // First is underline for error
+        assert_eq!(decs[0].range().start_line(), 2);
+        assert_eq!(decs[0].source(), "diagnostics");
     }
 }
