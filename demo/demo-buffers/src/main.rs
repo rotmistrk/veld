@@ -1,5 +1,5 @@
-#![allow(clippy::too_many_lines)]
 //! Demo: Buffer compositing with wide chars, borders, and overlapping blits.
+#![allow(clippy::too_many_lines, clippy::unwrap_used, clippy::expect_used)]
 
 use std::io::{self, Write};
 use std::sync::Arc;

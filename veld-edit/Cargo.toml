@@ -6,3 +6,6 @@ publish = false
 
 [dependencies]
 veld-core = { path = "../veld-core" }
+
+[lints]
+workspace = true

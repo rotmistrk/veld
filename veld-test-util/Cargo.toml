@@ -8,3 +8,6 @@ publish = false
 veld-core = { path = "../veld-core" }
 veld-edit = { path = "../veld-edit" }
 veld-widgets = { path = "../veld-widgets" }
+
+[lints]
+workspace = true

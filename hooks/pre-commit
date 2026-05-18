@@ -11,7 +11,7 @@ cargo fmt --all -- --check || { echo "❌ Run 'cargo fmt'"; exit 1; }
 
 # 2. Clippy (zero warnings)
 echo "  clippy..."
-cargo clippy --workspace -- -D warnings -W clippy::too_many_lines || { echo "❌ Clippy errors"; exit 1; }
+cargo clippy --workspace -- -D warnings || { echo "❌ Clippy errors"; exit 1; }
 
 # 3. File length: max 240 CODE lines (blank lines and comment-only lines do NOT count)
 echo "  file length..."
@@ -85,16 +85,7 @@ if [ -n "$UNSAFE_HITS" ]; then
     exit 1
 fi
 
-# 8. No unwrap()/expect() outside tests
-echo "  no unwrap/expect..."
-UNWRAP_HITS=$(grep -rn '\.\(unwrap\|expect\)(' veld-core/src veld-render/src veld-widgets/src --include='*.rs' | grep -v '#\[cfg(test)\]' | grep -v 'mod tests' | grep -v '_test' || true)
-if [ -n "$UNWRAP_HITS" ]; then
-    echo "$UNWRAP_HITS" | head -10
-    echo "❌ unwrap()/expect() in non-test code"
-    exit 1
-fi
-
-# 9. No hardcoded box-drawing glyphs in view/widget code
+# 8. No hardcoded box-drawing glyphs in view/widget code
 echo "  no hardcoded glyphs..."
 GLYPH_HITS=$(grep -rn '[│─┌┐└┘╭╮╰╯├┤┬┴┼═║╔╗╚╝╠╣╦╩╬]' veld-core/src veld-widgets/src --include='*.rs' | grep -v '_test\|#\[cfg(test)\]' || true)
 if [ -n "$GLYPH_HITS" ]; then

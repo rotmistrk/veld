@@ -1,3 +1,14 @@
 [workspace]
 members = ["veld-core", "veld-edit", "veld-render", "veld-vfs", "veld-widgets", "veld-test-util", "mcp-core", "demo/demo-buffers", "demo/demo-widgets"]
 resolver = "2"
+
+[workspace.lints.clippy]
+too_many_lines = "deny"
+unwrap_used = "deny"
+expect_used = "deny"
+wildcard_imports = "deny"
+too_many_arguments = "deny"
+cognitive_complexity = "deny"
+# TODO: enable after fixing 75 cast sites
+# cast_possible_truncation = "deny"
+# cast_sign_loss = "deny"

@@ -7,3 +7,6 @@ description = "Veld TUI framework core — View, Group, Buffer, events, palette,
 [dependencies]
 log = "0.4"
 unicode-width = "0.2"
+
+[lints]
+workspace = true

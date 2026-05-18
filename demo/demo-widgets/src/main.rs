@@ -1,5 +1,5 @@
-#![allow(clippy::too_many_lines)]
 //! Demo: All veld widgets in a single interactive screen.
+#![allow(clippy::too_many_lines, clippy::unwrap_used, clippy::expect_used)]
 
 use std::io;
 use std::sync::Arc;

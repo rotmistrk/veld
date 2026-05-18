@@ -1,4 +1,5 @@
 //! Test utilities for Veld integration tests.
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use veld_core::compositable::Compositable;
 

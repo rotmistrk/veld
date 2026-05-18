@@ -11,3 +11,6 @@ log = "0.4"
 vte = "0.13"
 unicode-width = "0.2"
 libc = "0.2"
+
+[lints]
+workspace = true

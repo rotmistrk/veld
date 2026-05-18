@@ -9,3 +9,6 @@ veld-core = { path = "../veld-core" }
 veld-edit = { path = "../veld-edit" }
 veld-render = { path = "../veld-render" }
 log = "0.4"
+
+[lints]
+workspace = true
