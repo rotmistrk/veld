@@ -12,6 +12,7 @@ pub use crate::event::{
 };
 pub use crate::event_sink::EventSink;
 pub use crate::geometry::{Point, Rect, Size};
+pub use crate::group_state::GroupState;
 pub use crate::layout::SizeHint;
 pub use crate::message::Message;
 pub use crate::msg_level::MsgLevel;

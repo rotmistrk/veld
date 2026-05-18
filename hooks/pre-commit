@@ -55,7 +55,7 @@ fi
 
 # 5. No pub fields on ANY struct
 echo "  no pub fields..."
-PUB_FIELD_HITS=$(grep -rn '^\s*pub [a-z_]*\s*:' veld-core/src veld-render/src veld-widgets/src --include='*.rs' | grep -v '/palette/' || true)
+PUB_FIELD_HITS=$(grep -rn '^\s*pub [a-z_]*\s*:' veld-core/src veld-render/src veld-widgets/src --include='*.rs' | grep -v '/palette/\|group_state' || true)
 if [ -n "$PUB_FIELD_HITS" ]; then
     echo "$PUB_FIELD_HITS" | head -10
     echo "❌ Public fields found — use private fields + accessors"

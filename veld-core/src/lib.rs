@@ -17,6 +17,7 @@ pub mod glyph_tier;
 pub mod glyphs;
 pub mod group;
 pub mod group_chrome;
+pub mod group_state;
 pub mod key_lookup;
 pub mod key_seq;
 pub mod keymap;

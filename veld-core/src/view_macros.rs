@@ -154,3 +154,72 @@ macro_rules! __dvs_maybe {
     // Empty skip list → emit
     ($method:ident, [], { $($body:tt)* }) => { $($body)* };
 }
+
+/// Delegates View trait methods to a GroupState field.
+#[macro_export]
+macro_rules! delegate_group_state {
+    ($field:ident, override { $($skip:ident),* $(,)? }) => {
+        $crate::__dvs_maybe!(id, [$($skip),*], {
+            fn id(&self) -> $crate::event::ViewId { self.$field.view.id() }
+        });
+        $crate::__dvs_maybe!(render, [$($skip),*], {
+            fn render(&mut self) {
+                self.draw();
+                self.$field.view.mark_redrawn();
+            }
+        });
+        $crate::__dvs_maybe!(contents, [$($skip),*], {
+            fn contents(&self) -> &dyn $crate::compositable::Compositable {
+                self.$field.view.buffer()
+            }
+        });
+        $crate::__dvs_maybe!(dirty, [$($skip),*], {
+            fn dirty(&self) -> bool { self.$field.any_dirty() }
+        });
+        $crate::__dvs_maybe!(size, [$($skip),*], {
+            fn size(&self) -> $crate::geometry::Size { self.$field.view.size() }
+        });
+        $crate::__dvs_maybe!(resize, [$($skip),*], {
+            fn resize(&mut self, size: $crate::geometry::Size) { self.$field.view.resize(size); }
+        });
+        $crate::__dvs_maybe!(options, [$($skip),*], {
+            fn options(&self) -> $crate::event::ViewOptions { self.$field.view.options() }
+        });
+        $crate::__dvs_maybe!(attach, [$($skip),*], {
+            fn attach(&mut self, parent: std::sync::Arc<dyn $crate::event::ParentHandle>) {
+                self.$field.view.attach(parent);
+            }
+        });
+        $crate::__dvs_maybe!(detach, [$($skip),*], {
+            fn detach(&mut self) { self.$field.view.detach(); }
+        });
+        $crate::__dvs_maybe!(title, [$($skip),*], {
+            fn title(&self) -> &str { self.$field.view.title() }
+        });
+        $crate::__dvs_maybe!(select, [$($skip),*], {
+            fn select(&mut self) {
+                self.$field.view.set_focused(true);
+                self.$field.view.mark_dirty();
+                self.$field.select_focused();
+            }
+        });
+        $crate::__dvs_maybe!(unselect, [$($skip),*], {
+            fn unselect(&mut self) {
+                self.$field.view.set_focused(false);
+                self.$field.view.mark_dirty();
+                self.$field.unselect_focused();
+            }
+        });
+        $crate::__dvs_maybe!(draw, [$($skip),*], {
+            fn draw(&mut self) {}
+        });
+        $crate::__dvs_maybe!(handle_event, [$($skip),*], {
+            fn handle_event(
+                &mut self,
+                event: &$crate::event::Event,
+            ) -> $crate::event::HandleResult {
+                $crate::event::HandleResult::Ignored
+            }
+        });
+    };
+}
