@@ -35,4 +35,9 @@ pub trait Backend: Send {
     fn clipboard(&self) -> Option<&dyn Clipboard> {
         None
     }
+    /// Get a waker handle for background threads to signal the event loop.
+    /// Returns None if the backend doesn't support wake (e.g., test backends).
+    fn waker(&self) -> Option<std::sync::Arc<dyn crate::waker::Waker>> {
+        None
+    }
 }

@@ -80,6 +80,12 @@ impl PipeWaker {
     }
 }
 
+impl veld_core::waker::Waker for PipeWaker {
+    fn wake(&self) {
+        self.wake();
+    }
+}
+
 impl WakePipeRead {
     /// The raw fd for use with `poll::poll_fds()`.
     pub fn fd(&self) -> RawFd {

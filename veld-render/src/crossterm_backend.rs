@@ -25,16 +25,21 @@ pub struct CrosstermBackend {
     size: Size,
     prev_cells: Vec<Cell>,
     invalidated: bool,
+    wake_read: veld_platform::pipe_waker::WakePipeRead,
+    waker: veld_platform::pipe_waker::PipeWaker,
 }
 
 impl CrosstermBackend {
     pub fn new() -> io::Result<Self> {
         let (w, h) = terminal::size()?;
+        let (wake_read, waker) = veld_platform::pipe_waker::create_pipe();
         Ok(Self {
             stdout: io::stdout(),
             size: Size::new(w, h),
             prev_cells: Vec::new(),
             invalidated: true,
+            wake_read,
+            waker,
         })
     }
 }
@@ -121,14 +126,26 @@ impl Backend for CrosstermBackend {
     }
 
     fn poll_event(&mut self, timeout: Duration) -> Option<Event> {
-        if crossterm::event::poll(timeout).ok()? {
-            let ct = crossterm::event::read().ok()?;
-            if let crossterm::event::Event::Resize(w, h) = &ct {
-                self.size = Size::new(*w, *h);
+        use veld_platform::poll::{poll_fds, PollResult};
+
+        let result = poll_fds(self.wake_read.fd(), timeout);
+        match result {
+            PollResult::Timeout => None,
+            PollResult::Wake => {
+                self.wake_read.drain();
+                None // Return None = "woke up, no input event" — caller checks queues
             }
-            convert_event(ct)
-        } else {
-            None
+            PollResult::Input | PollResult::Both => {
+                if result == PollResult::Both {
+                    self.wake_read.drain();
+                }
+                // stdin is ready — read the crossterm event
+                let ct = crossterm::event::read().ok()?;
+                if let crossterm::event::Event::Resize(w, h) = &ct {
+                    self.size = Size::new(*w, *h);
+                }
+                convert_event(ct)
+            }
         }
     }
 
@@ -141,5 +158,9 @@ impl Backend for CrosstermBackend {
         let term = check("TERM");
         let prog = check("TERM_PROGRAM");
         term.contains("kitty") || prog.contains("kitty") || prog.contains("wezterm") || prog.contains("ghostty")
+    }
+
+    fn waker(&self) -> Option<std::sync::Arc<dyn veld_core::waker::Waker>> {
+        Some(std::sync::Arc::new(self.waker.clone()))
     }
 }

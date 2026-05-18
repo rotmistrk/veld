@@ -22,6 +22,7 @@ pub mod theme;
 pub mod theme_presets;
 pub mod token_map;
 pub mod view;
+pub mod waker;
 
 #[cfg(test)]
 mod blit_tests;

@@ -6,6 +6,7 @@ description = "Terminal backend for Veld — CrosstermBackend, TermBuf, color, t
 
 [dependencies]
 veld-core = { path = "../veld-core" }
+veld-platform = { path = "../veld-platform" }
 crossterm = "0.28"
 log = "0.4"
 vte = "0.13"
