@@ -9,6 +9,7 @@ pub mod clipboard;
 pub mod command;
 pub mod cursor;
 pub mod decoration;
+pub mod diagnostic;
 pub mod diff;
 mod diff_compute;
 pub mod diff_position;
