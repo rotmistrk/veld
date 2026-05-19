@@ -1,5 +1,7 @@
 //! Event types and dispatch infrastructure.
 
+mod event_collector;
+mod group_parent_handle;
 mod handle_result;
 mod key_code;
 mod key_event;
@@ -24,7 +26,8 @@ pub use types::Event;
 pub use view_id::ViewId;
 pub use view_options::ViewOptions;
 
-pub(crate) use parent_handle::{EventCollector, GroupParentHandle};
+pub(crate) use event_collector::EventCollector;
+pub(crate) use group_parent_handle::GroupParentHandle;
 
 /// Command identifier.
 pub type CommandId = u16;
