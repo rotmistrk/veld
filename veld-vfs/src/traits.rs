@@ -1,12 +1,18 @@
 //! Vfs trait — the pluggable filesystem interface.
 
-use super::entry::VfsEntry;
+use super::entry::EntryKind;
 use super::error::VfsError;
+
+/// Visitor that receives directory entries from Vfs::list().
+pub trait VfsVisitor {
+    /// Called once per entry.
+    fn visit_entry(&mut self, name: &str, kind: EntryKind, size: Option<u64>);
+}
 
 /// Virtual filesystem. Implementations: local, S3, memory, git.
 pub trait Vfs: Send {
-    /// List entries in a directory.
-    fn list(&self, path: &str) -> Result<Vec<VfsEntry>, VfsError>;
+    /// List entries in a directory, calling visitor for each.
+    fn list(&self, path: &str, visitor: &mut dyn VfsVisitor) -> Result<(), VfsError>;
 
     /// Read file contents as bytes.
     fn read(&self, path: &str) -> Result<Vec<u8>, VfsError>;

@@ -1,6 +1,6 @@
 //! FileTreeData — VFS-backed TreeItemSource for file trees.
 
-use veld_vfs::{EntryKind, Vfs};
+use veld_vfs::{EntryKind, Vfs, VfsVisitor};
 
 use crate::tree_item_source::TreeItemSource;
 
@@ -11,6 +11,51 @@ struct FileNode {
     is_dir: bool,
     expanded: bool,
     loaded: bool,
+}
+
+/// Collects VFS entries into a Vec of FileNodes at a given depth.
+struct NodeCollector {
+    parent_path: String,
+    depth: usize,
+    dirs: Vec<FileNode>,
+    files: Vec<FileNode>,
+}
+
+impl NodeCollector {
+    fn new(parent_path: &str, depth: usize) -> Self {
+        Self {
+            parent_path: parent_path.to_string(),
+            depth,
+            dirs: Vec::new(),
+            files: Vec::new(),
+        }
+    }
+
+    fn into_sorted(mut self) -> Vec<FileNode> {
+        self.dirs.sort_by(|a, b| a.name.cmp(&b.name));
+        self.files.sort_by(|a, b| a.name.cmp(&b.name));
+        self.dirs.extend(self.files);
+        self.dirs
+    }
+}
+
+impl VfsVisitor for NodeCollector {
+    fn visit_entry(&mut self, name: &str, kind: EntryKind, _size: Option<u64>) {
+        let path = format!("{}/{}", self.parent_path, name);
+        let node = FileNode {
+            name: name.to_string(),
+            path,
+            depth: self.depth,
+            is_dir: kind == EntryKind::Directory,
+            expanded: false,
+            loaded: false,
+        };
+        if kind == EntryKind::Directory {
+            self.dirs.push(node);
+        } else {
+            self.files.push(node);
+        }
+    }
 }
 
 /// Filesystem tree data source backed by a Vfs implementation.
@@ -29,7 +74,7 @@ impl FileTreeData {
             nodes: Vec::new(),
             visible: Vec::new(),
         };
-        data.load_root(&root);
+        data.load_dir(&root, 0, 0);
         data.rebuild_visible();
         data
     }
@@ -44,54 +89,15 @@ impl FileTreeData {
         self.nodes[self.visible[index]].is_dir
     }
 
-    fn load_root(&mut self, root: &str) {
-        if let Ok(entries) = self.vfs.list(root) {
-            let mut dirs: Vec<_> = entries.iter().filter(|e| e.is_dir()).collect();
-            let mut files: Vec<_> = entries.iter().filter(|e| !e.is_dir()).collect();
-            dirs.sort_by(|a, b| a.name().cmp(b.name()));
-            files.sort_by(|a, b| a.name().cmp(b.name()));
-            for entry in dirs.iter().chain(files.iter()) {
-                let path = format!("{}/{}", root, entry.name());
-                self.nodes.push(FileNode {
-                    name: entry.name().to_string(),
-                    path,
-                    depth: 0,
-                    is_dir: entry.kind() == EntryKind::Directory,
-                    expanded: false,
-                    loaded: false,
-                });
-            }
+    fn load_dir(&mut self, path: &str, depth: usize, insert_at: usize) -> usize {
+        let mut collector = NodeCollector::new(path, depth);
+        let _ = self.vfs.list(path, &mut collector);
+        let nodes = collector.into_sorted();
+        let count = nodes.len();
+        for (i, node) in nodes.into_iter().enumerate() {
+            self.nodes.insert(insert_at + i, node);
         }
-    }
-
-    fn load_children(&mut self, node_idx: usize) {
-        if self.nodes[node_idx].loaded {
-            return;
-        }
-        self.nodes[node_idx].loaded = true;
-        let path = self.nodes[node_idx].path.clone();
-        let depth = self.nodes[node_idx].depth + 1;
-        if let Ok(entries) = self.vfs.list(&path) {
-            let mut dirs: Vec<_> = entries.iter().filter(|e| e.is_dir()).cloned().collect();
-            let mut files: Vec<_> = entries.iter().filter(|e| !e.is_dir()).cloned().collect();
-            dirs.sort_by(|a, b| a.name().cmp(b.name()));
-            files.sort_by(|a, b| a.name().cmp(b.name()));
-            let insert_at = node_idx + 1;
-            for (offset, entry) in dirs.iter().chain(files.iter()).enumerate() {
-                let child_path = format!("{}/{}", path, entry.name());
-                self.nodes.insert(
-                    insert_at + offset,
-                    FileNode {
-                        name: entry.name().to_string(),
-                        path: child_path,
-                        depth,
-                        is_dir: entry.kind() == EntryKind::Directory,
-                        expanded: false,
-                        loaded: false,
-                    },
-                );
-            }
-        }
+        count
     }
 
     fn rebuild_visible(&mut self) {
@@ -138,7 +144,12 @@ impl TreeItemSource for FileTreeData {
         if self.nodes[ni].expanded {
             self.nodes[ni].expanded = false;
         } else {
-            self.load_children(ni);
+            if !self.nodes[ni].loaded {
+                self.nodes[ni].loaded = true;
+                let path = self.nodes[ni].path.clone();
+                let depth = self.nodes[ni].depth + 1;
+                self.load_dir(&path, depth, ni + 1);
+            }
             self.nodes[ni].expanded = true;
         }
         self.rebuild_visible();
@@ -147,7 +158,12 @@ impl TreeItemSource for FileTreeData {
     fn expand(&mut self, index: usize) {
         let ni = self.visible[index];
         if self.nodes[ni].is_dir && !self.nodes[ni].expanded {
-            self.load_children(ni);
+            if !self.nodes[ni].loaded {
+                self.nodes[ni].loaded = true;
+                let path = self.nodes[ni].path.clone();
+                let depth = self.nodes[ni].depth + 1;
+                self.load_dir(&path, depth, ni + 1);
+            }
             self.nodes[ni].expanded = true;
             self.rebuild_visible();
         }

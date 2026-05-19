@@ -1,2 +1,2 @@
-//! Re-export from veld-core.
-pub use veld_core::completion::Completion;
+//! Re-export from veld-core (framework-internal).
+pub(crate) use veld_core::completion::Completion;

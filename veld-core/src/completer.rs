@@ -1,19 +1,22 @@
-//! Completer — completion provider trait with sync and async paths.
+//! Completer — completion provider trait using visitor pattern.
 
-use crate::completion::Completion;
+/// Visitor that receives completion candidates from a Completer.
+/// Framework provides its own impl; apps never construct framework types.
+pub trait CompletionVisitor {
+    /// Called once per candidate.
+    fn visit(&mut self, text: &str, display: &str, detail: Option<&str>, replace_start: usize, replace_end: usize);
+}
 
-/// Completion provider. Must be Send+Sync for shared ownership (Arc<dyn Completer>).
+/// Callback for async completion results.
+pub type AsyncReply = Box<dyn FnOnce(&mut dyn CompletionVisitor) + Send>;
+
+/// Completion provider. Must be Send+Sync for shared ownership.
 pub trait Completer: Send + Sync {
-    /// Synchronous completions (commands, paths, static lists).
-    /// Called on every keystroke — must be fast.
-    fn complete(&self, input: &str, cursor: usize) -> Vec<Completion>;
+    /// Synchronous completions. Calls visitor.visit() for each candidate.
+    fn complete(&self, input: &str, cursor: usize, visitor: &mut dyn CompletionVisitor);
 
     /// Start async completion. Returns immediately.
-    /// Results delivered later via `reply` callback.
-    /// The callback posts results back through ParentHandle + Waker.
-    fn complete_async(&self, _input: &str, _cursor: usize, _reply: Box<dyn FnOnce(Vec<Completion>) + Send>) {
-        // Default: no async completions.
-    }
+    fn complete_async(&self, _input: &str, _cursor: usize, _reply: AsyncReply) {}
 
     /// Whether this completer has async capabilities.
     fn is_async(&self) -> bool {

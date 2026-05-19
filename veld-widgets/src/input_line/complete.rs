@@ -1,16 +1,19 @@
 //! Completable implementation for InputLine.
 
+use veld_core::completion::CompletionCollector;
+
 use crate::completable::Completable;
 
 use super::InputLine;
 
 impl Completable for InputLine {
     fn complete(&mut self) {
-        let completer = match &self.completer {
-            Some(c) => c,
-            None => return,
+        let Some(completer) = self.completer.as_ref() else {
+            return;
         };
-        let candidates = completer.complete(&self.text, self.cursor);
+        let mut collector = CompletionCollector::new();
+        completer.complete(&self.text, self.cursor, &mut collector);
+        let candidates = collector.into_items();
         if candidates.is_empty() {
             self.completion_candidates.clear();
             self.completion_index = None;

@@ -9,4 +9,4 @@ mod traits;
 
 pub use entry::{EntryKind, VfsEntry};
 pub use error::VfsError;
-pub use traits::Vfs;
+pub use traits::{Vfs, VfsVisitor};
