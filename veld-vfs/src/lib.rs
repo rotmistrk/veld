@@ -7,6 +7,6 @@ mod entry;
 mod error;
 mod traits;
 
-pub use entry::{EntryKind, VfsEntry};
+pub use entry::EntryKind;
 pub use error::VfsError;
 pub use traits::{Vfs, VfsVisitor};

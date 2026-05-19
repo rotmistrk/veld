@@ -1,7 +1,7 @@
 //! StatusPicker — unified prefix/filter/dmenu widget for the status bar.
 //!
 //! Combines key-prefix menus, dmenu-style filtering, and nested hierarchies
-//! into one exclusive StatusItem.
+//! into one exclusive StatusItemContent.
 
 mod picker_logic;
 
@@ -10,6 +10,7 @@ use veld_core::event::KeyEvent;
 use crate::gravity::Gravity;
 use crate::nav_keys::NavKeys;
 use crate::picker_entry::PickerEntry;
+use crate::status_item_content::PendingEmit;
 
 /// Saved state when descending into a nested level.
 struct PickerLevel {
@@ -32,6 +33,7 @@ pub struct StatusPicker {
     cursor: usize,
     scroll_offset: usize,
     stack: Vec<PickerLevel>,
+    pending: Option<PendingEmit>,
 }
 
 impl StatusPicker {
@@ -47,6 +49,7 @@ impl StatusPicker {
             cursor: 0,
             scroll_offset: 0,
             stack: Vec::new(),
+            pending: None,
         }
     }
 

@@ -12,7 +12,7 @@ use crate::event::{Event, EventCollector, GroupParentHandle, HandleResult, Paren
 use crate::focus::{FocusStrategy, LinearFocus};
 use crate::geometry::{Point, Size};
 use crate::group_chrome::{ChildSlot, GroupChrome};
-use crate::layout::{Layout, SizeHint};
+use crate::layout::{Layout, LineSegment, Orientation, SizeHint};
 use crate::theme::Theme;
 use crate::view::View;
 
@@ -29,6 +29,7 @@ pub struct GroupCore<C: GroupChrome> {
     focused: bool,
     slots: Vec<ChildSlot>,
     focused_idx: usize,
+    line_segments: Vec<LineSegment>,
     parent: Option<Arc<dyn ParentHandle>>,
     collector: Arc<EventCollector>,
 }
@@ -47,6 +48,7 @@ impl<C: GroupChrome> GroupCore<C> {
             focused: false,
             slots: Vec::new(),
             focused_idx: 0,
+            line_segments: Vec::new(),
             parent: None,
             collector: Arc::new(EventCollector::new()),
         }
@@ -129,6 +131,7 @@ impl<C: GroupChrome> GroupCore<C> {
                 slot.resize_child(geom.size());
             }
         }
+        self.line_segments = result.lines().to_vec();
     }
 
     fn make_child_handle(&self) -> Arc<dyn ParentHandle> {
@@ -146,6 +149,21 @@ impl<C: GroupChrome> GroupCore<C> {
         for &i in &indices {
             let slot = &self.slots[i];
             self.buffer.blit(slot.child_contents(), slot.origin());
+        }
+    }
+
+    fn draw_line_segments(&mut self) {
+        let buf = self.buffer.as_mut() as &mut dyn Drawable;
+        for seg in &self.line_segments {
+            buf.set_style(seg.style_id());
+            match seg.orientation() {
+                Orientation::Horizontal => {
+                    buf.hline(seg.pos(), seg.start(), seg.end(), seg.glyph_id());
+                }
+                Orientation::Vertical => {
+                    buf.vline(seg.pos(), seg.start(), seg.end(), seg.glyph_id());
+                }
+            }
         }
     }
 }
@@ -179,6 +197,7 @@ impl<C: GroupChrome + Send> View for GroupCore<C> {
             slot.render_if_dirty();
         }
         self.recomposite();
+        self.draw_line_segments();
     }
 
     fn contents(&self) -> &dyn Compositable {
