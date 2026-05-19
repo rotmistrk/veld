@@ -226,21 +226,20 @@ fn run() -> io::Result<()> {
     b9.print(Point::new(1, 1), "              ");
     b9.print(Point::new(1, 2), "              ");
     // Add actual graphic metadata
-    use veld_core::compositable::{Fit, Graphic, GraphicLayer};
-    use veld_core::geometry::Rect;
+    use veld_core::compositable::{Fit, Graphic};
     let img_data = generate_gradient(14 * 8, 2 * 16); // 14 cells wide, 2 cells tall
-    b9.add_graphic(GraphicLayer::new(
-        Rect::new(1, 1, 14, 2),
-        Rect::new(1, 1, 14, 2),
+    b9.add_graphic(
+        1,
+        1,
+        14,
+        2,
+        Fit::Fill,
         Graphic::Rgba {
             width: 14 * 8,
             height: 2 * 16,
             data: Arc::new(img_data.clone()),
         },
-        -1,
-        255,
-        Fit::Fill,
-    ));
+    );
     parent.blit(&b9, Point::new(58, 5));
 
     draw_buffer(&mut stdout, &parent)?;

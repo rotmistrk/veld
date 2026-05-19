@@ -3,7 +3,7 @@
 //! Items are arranged left/right by gravity. One item at a time may be
 //! modal (exclusive — takes over the full bar width for input).
 
-use veld_core::compositable::GraphicLayer;
+use veld_core::compositable::{Fit, Graphic};
 use veld_core::drawable::Drawable;
 use veld_core::event::{Event, HandleResult, ViewOptions};
 use veld_core::geometry::{Point, Size};
@@ -248,7 +248,7 @@ impl Drawable for OffsetDrawable<'_> {
     fn vline(&mut self, x: i16, y_start: i16, y_end: i16, glyph_id: GlyphId) {
         self.inner.vline(x + self.offset_x as i16, y_start, y_end, glyph_id);
     }
-    fn add_graphic(&mut self, layer: GraphicLayer) {
-        self.inner.add_graphic(layer);
+    fn add_graphic(&mut self, x: u16, y: u16, w: u16, h: u16, fit: Fit, graphic: Graphic) {
+        self.inner.add_graphic(x, y, w, h, fit, graphic);
     }
 }

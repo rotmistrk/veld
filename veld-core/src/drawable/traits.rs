@@ -1,4 +1,4 @@
-use crate::compositable::GraphicLayer;
+use crate::compositable::{Fit, Graphic};
 use crate::geometry::Point;
 use crate::style::{GlyphId, StyleId};
 
@@ -15,8 +15,6 @@ pub trait Drawable: Send {
     fn put_char(&mut self, pos: Point, ch: char);
 
     /// Put a glyph (resolved from GlyphId) at position.
-    /// For Glyph::Char, places the character. For other variants, uses the
-    /// primary character representation.
     fn put_glyph(&mut self, pos: Point, glyph_id: GlyphId);
 
     /// Fill rectangle with character using current style.
@@ -28,6 +26,6 @@ pub trait Drawable: Send {
     /// Draw vertical line with smart connector support.
     fn vline(&mut self, x: i16, y_start: i16, y_end: i16, glyph_id: GlyphId);
 
-    /// Add a graphic layer to this buffer.
-    fn add_graphic(&mut self, layer: GraphicLayer);
+    /// Add a graphic layer at the given position and size.
+    fn add_graphic(&mut self, x: u16, y: u16, w: u16, h: u16, fit: Fit, graphic: Graphic);
 }
