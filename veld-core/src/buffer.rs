@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use crate::cell::Cell;
-use crate::compositable::{Compositable, Fit, Graphic, GraphicEntry, GraphicLayer};
+use crate::compositable::{Compositable, Fit, Graphic, GraphicLayer, GraphicLayerData};
 use crate::drawable::{Drawable, ViewBuffer};
 use crate::geometry::{Point, Rect, Size};
 use crate::region::Region;
@@ -227,7 +227,7 @@ impl Drawable for Buffer {
     fn add_graphic(&mut self, x: u16, y: u16, w: u16, h: u16, fit: Fit, graphic: Graphic) {
         let rect = crate::geometry::Rect::new(x, y, w, h);
         self.graphics
-            .push(Box::new(GraphicEntry::new(rect, rect, graphic, 0, 255, fit)));
+            .push(Box::new(GraphicLayerData::new(rect, rect, graphic, 0, 255, fit)));
     }
 }
 

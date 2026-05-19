@@ -7,6 +7,6 @@ mod traits;
 
 pub use fit::Fit;
 pub use graphic::Graphic;
-pub(crate) use graphic_layer::GraphicEntry;
 pub use graphic_layer::GraphicLayer;
+pub(crate) use graphic_layer::GraphicLayerData;
 pub use traits::Compositable;

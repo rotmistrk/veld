@@ -17,7 +17,7 @@ pub trait GraphicLayer: Send {
 
 /// Framework-internal concrete implementation.
 #[derive(Clone, Debug)]
-pub(crate) struct GraphicEntry {
+pub(crate) struct GraphicLayerData {
     rect: Rect,
     clip: Rect,
     graphic: Graphic,
@@ -26,7 +26,7 @@ pub(crate) struct GraphicEntry {
     fit: Fit,
 }
 
-impl GraphicEntry {
+impl GraphicLayerData {
     pub(crate) fn new(rect: Rect, clip: Rect, graphic: Graphic, z_order: i16, opacity: u8, fit: Fit) -> Self {
         Self {
             rect,
@@ -39,7 +39,7 @@ impl GraphicEntry {
     }
 }
 
-impl GraphicLayer for GraphicEntry {
+impl GraphicLayer for GraphicLayerData {
     fn rect(&self) -> Rect {
         self.rect
     }
