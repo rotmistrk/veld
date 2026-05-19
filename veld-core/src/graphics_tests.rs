@@ -12,7 +12,6 @@ fn make_buf(w: u16, h: u16) -> Buffer {
     Buffer::new(w, h, Arc::new(BasicTheme::default()))
 }
 
-/// Buffer stores graphic layers added via add_graphic.
 #[test]
 fn buffer_stores_graphic_layers() {
     let mut buf = make_buf(20, 10);
@@ -25,7 +24,6 @@ fn buffer_stores_graphic_layers() {
     assert_eq!(buf.graphics()[0].fit(), Fit::Contain);
 }
 
-/// Multiple graphic layers.
 #[test]
 fn multiple_graphics() {
     let mut buf = make_buf(40, 20);
@@ -38,7 +36,6 @@ fn multiple_graphics() {
     assert_eq!(buf.graphics()[1].fit(), Fit::Cover);
 }
 
-/// Graphic with RGBA data.
 #[test]
 fn graphic_layer_rgba() {
     let mut buf = make_buf(30, 15);
@@ -56,11 +53,9 @@ fn graphic_layer_rgba() {
         },
     );
 
-    let g = &buf.graphics()[0];
-    assert_eq!(g.rect(), Rect::new(0, 0, 20, 10));
+    assert_eq!(buf.graphics()[0].rect(), Rect::new(0, 0, 20, 10));
 }
 
-/// Graphics survive alongside text content.
 #[test]
 fn graphics_coexist_with_text() {
     let mut buf = make_buf(20, 5);

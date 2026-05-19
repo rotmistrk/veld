@@ -10,7 +10,7 @@ pub trait Compositable: Send {
     fn width(&self) -> u16;
     fn height(&self) -> u16;
 
-    fn graphics(&self) -> &[GraphicLayer] {
+    fn graphics(&self) -> &[Box<dyn GraphicLayer>] {
         &[]
     }
 

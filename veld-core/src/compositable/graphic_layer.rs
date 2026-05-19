@@ -1,14 +1,23 @@
-//! GraphicLayer — a graphic positioned within a view.
+//! GraphicLayer — trait for positioned graphics in the compositing tree.
 
 use crate::geometry::Rect;
 
 use super::Fit;
 use super::Graphic;
 
-/// A graphic layer positioned within a view. Read-only for backends.
-/// Constructed only by framework internals (Buffer::add_graphic).
+/// A positioned graphic layer. Read-only for backends.
+pub trait GraphicLayer: Send {
+    fn rect(&self) -> Rect;
+    fn clip(&self) -> Rect;
+    fn graphic(&self) -> &Graphic;
+    fn z_order(&self) -> i16;
+    fn opacity(&self) -> u8;
+    fn fit(&self) -> Fit;
+}
+
+/// Framework-internal concrete implementation.
 #[derive(Clone, Debug)]
-pub struct GraphicLayer {
+pub(crate) struct GraphicEntry {
     rect: Rect,
     clip: Rect,
     graphic: Graphic,
@@ -17,7 +26,7 @@ pub struct GraphicLayer {
     fit: Fit,
 }
 
-impl GraphicLayer {
+impl GraphicEntry {
     pub(crate) fn new(rect: Rect, clip: Rect, graphic: Graphic, z_order: i16, opacity: u8, fit: Fit) -> Self {
         Self {
             rect,
@@ -28,23 +37,25 @@ impl GraphicLayer {
             fit,
         }
     }
+}
 
-    pub fn rect(&self) -> Rect {
+impl GraphicLayer for GraphicEntry {
+    fn rect(&self) -> Rect {
         self.rect
     }
-    pub fn clip(&self) -> Rect {
+    fn clip(&self) -> Rect {
         self.clip
     }
-    pub fn graphic(&self) -> &Graphic {
+    fn graphic(&self) -> &Graphic {
         &self.graphic
     }
-    pub fn z_order(&self) -> i16 {
+    fn z_order(&self) -> i16 {
         self.z_order
     }
-    pub fn opacity(&self) -> u8 {
+    fn opacity(&self) -> u8 {
         self.opacity
     }
-    pub fn fit(&self) -> Fit {
+    fn fit(&self) -> Fit {
         self.fit
     }
 }

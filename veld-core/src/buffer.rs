@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use crate::cell::Cell;
-use crate::compositable::{Compositable, Fit, Graphic, GraphicLayer};
+use crate::compositable::{Compositable, Fit, Graphic, GraphicEntry, GraphicLayer};
 use crate::drawable::{Drawable, ViewBuffer};
 use crate::geometry::{Point, Rect, Size};
 use crate::region::Region;
@@ -17,7 +17,7 @@ pub struct Buffer {
     height: u16,
     current_style: StyleId,
     theme: Arc<dyn Theme>,
-    graphics: Vec<GraphicLayer>,
+    graphics: Vec<Box<dyn GraphicLayer>>,
     visible: Region,
 }
 
@@ -97,7 +97,7 @@ impl Compositable for Buffer {
         self.height
     }
 
-    fn graphics(&self) -> &[GraphicLayer] {
+    fn graphics(&self) -> &[Box<dyn GraphicLayer>] {
         &self.graphics
     }
 
@@ -226,7 +226,8 @@ impl Drawable for Buffer {
 
     fn add_graphic(&mut self, x: u16, y: u16, w: u16, h: u16, fit: Fit, graphic: Graphic) {
         let rect = crate::geometry::Rect::new(x, y, w, h);
-        self.graphics.push(GraphicLayer::new(rect, rect, graphic, 0, 255, fit));
+        self.graphics
+            .push(Box::new(GraphicEntry::new(rect, rect, graphic, 0, 255, fit)));
     }
 }
 
