@@ -97,19 +97,19 @@
 
 ## Missing Framework Features (from TXV audit)
 
-These must be added before Phase 3 (widget port):
+All implemented:
 
-| Feature | Where | Notes |
-|---------|-------|-------|
-| `Paste(String)` event variant | event.rs | Bracketed paste support |
-| `BackTab` key code | event.rs | Shift+Tab for reverse focus |
-| `Completer` trait (async) | veld-core | `Send+Sync`, sync + async paths, see architecture.md |
-| `title()` / `subtitle()` on View | view.rs | Tab labels; chrome reads these |
-| `can_close() -> CloseResult` | view.rs | Lifecycle hook for unsaved-changes guard |
-| `Waker` on Backend | backend.rs | Pipe-fd wake for background threads → event loop |
-| Modal dispatch (modal flag) | group dispatch | TXV nested loop replaced by modal flag in dispatch |
-| Extended GlyphIds (0–31) | style.rs, theme_presets.rs | Spinner, diagnostics, git, dropdown corners, tab separator |
-| `Glyph::Seq` variant | style.rs | Animated glyph sequences (spinner) |
+| Feature | Where | Status |
+|---------|-------|--------|
+| `Paste(String)` event variant | event.rs | ✅ |
+| `BackTab` key code | event.rs | ✅ |
+| `Completer` trait (async) | veld-core | ✅ (visitor pattern) |
+| `title()` / `subtitle()` on View | view.rs | ✅ |
+| `can_close() -> CloseResult` | view.rs | ✅ |
+| `Waker` on Backend | backend.rs | ✅ (trait in waker.rs) |
+| Modal dispatch (modal flag) | group dispatch | ✅ |
+| Extended GlyphIds (0–31) | style.rs, theme_presets.rs | ✅ |
+| `Glyph::Seq` variant | style.rs | ✅ |
 
 ### Rejected: `as_any_mut()` on View
 

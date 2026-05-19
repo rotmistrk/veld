@@ -18,7 +18,7 @@
 │  ├── veld-edit    — editor engine (keymap-agnostic)         │
 │  ├── veld-term    — VTE terminal buffer + PTY               │
 │  ├── veld-vfs     — virtual filesystem trait                │
-│  ├── mcp-core     — MCP protocol (JSON-RPC, tools)          │
+│  ├── veld-mcp     — MCP protocol (JSON-RPC, tools)          │
 │  ├── duir-core    — todo tree model (already exists)        │
 │  └── rusticle     — Tcl interpreter (already exists)        │
 ├─────────────────────────────────────────────────────────────┤
@@ -63,7 +63,7 @@ Pluggable filesystem abstraction:
 
 Status: Not started
 
-### mcp-core (MCP protocol)
+### veld-mcp (MCP protocol)
 
 Model Context Protocol implementation:
 - JSON-RPC 2.0 dispatch
@@ -162,7 +162,7 @@ Both apps need this: kairn for LSP/build diagnostics, duir for validation/sync e
 33. veld-term: PTY spawn/management
 34. FuzzySelect widget
 35. FileTree widget (veld-vfs backed)
-36. mcp-core: extract from kairn/duir
+36. veld-mcp: extract from kairn/duir
 
 ### Phase 3: Advanced Widgets + Port
 37. StructuralEditor (JSON/YAML/TOML tree editor)

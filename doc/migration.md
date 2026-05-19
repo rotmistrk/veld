@@ -1,4 +1,7 @@
-# Migration Plan: TXV → Veld
+# Migration Plan: TXV → Veld (COMPLETED)
+
+> Historical document. Migration from TXV to Veld is complete.
+> Framework is frozen. Kairn migration (app layer) is next.
 
 ## Phase 1: Scaffold veld-core (3-4 days)
 
